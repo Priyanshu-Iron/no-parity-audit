@@ -19,7 +19,7 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(case.fetch_outcome, "allowed")
         data = replay(self.seed, 60)
         self.assertEqual((data["acked"], data["ontime"]), (4, 3))
-        self.assertEqual((data["speed"]["p50"], data["speed"]["p95"]), (20, 75))
+        self.assertEqual((data["speed"]["p50"], data["speed"]["p95"]), (40, 75))
         self.assertEqual(replay(self.seed, 59.999)["ontime"], 2)
         longer = replay(self.seed, 75)
         self.assertEqual(longer["ontime"], 4)

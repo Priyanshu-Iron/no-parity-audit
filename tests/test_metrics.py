@@ -7,7 +7,48 @@ import unittest
 from no_parity import metrics
 
 
+# (requests, on time, acknowledged, median, p95) at an inclusive 60-second SLA.
+SPEED_CASES = [
+    ((100, 100, 100, 120, 180), "error"),
+    ((100, 93, 100, 24, 120), "fail"),
+    ((100, 100, 100, 60, 60), "pass"),
+    ((100, 100, 100, 61, None), "error"),
+    ((100, 100, 100, None, 61), "error"),
+    ((100, 0, 100, 60, None), "error"),
+    ((100, 0, 100, None, 60), "error"),
+    ((100, 0, 100, 61, 90), "fail"),
+    ((100, 0, 0, None, None), "fail"),
+    ((100, 0, 0, None, 0), "error"),
+    ((100, 50, 99, 61, None), "error"),
+    ((100, 49, 99, 60, None), "error"),
+    ((100, 50, 100, 45, 90), "fail"),
+    ((100, 50, 100, 60, None), "fail"),
+    ((100, 50, 100, 75, 90), "fail"),
+    ((100, 19, 20, None, 60), "fail"),
+    ((100, 19, 20, None, 61), "error"),
+    ((21, 19, 21, None, 60), "error"),
+    ((21, 19, 21, None, 61), "fail"),
+    ((21, 20, 21, None, 60), "pass"),
+    ((100, 95, 100, None, None), "pass"),
+    ((100, 95, None, 120, 180), "none"),
+]
+
+
 class MetricTests(unittest.TestCase):
+    def test_acknowledged_population_bounds(self):
+        for args, state in SPEED_CASES:
+            with self.subTest(args=args):
+                result = metrics.speed(60, *args)
+                self.assertEqual(result["state"], state)
+                if state in ("pass", "fail"):
+                    self.assertEqual((result["p50"], result["p95"]), args[-2:])
+
+    def test_paired_journeys(self):
+        self.assertEqual(metrics.effort(3, 3, 20, 19)["state"], "error")
+        self.assertEqual(metrics.effort(3, 3, 0, 1)["state"], "error")
+        self.assertEqual(metrics.effort(3, 3, 0, 0)["state"], "none")
+        self.assertEqual(metrics.effort(3, 3, 20, None)["state"], "none")
+
     def test_targets_and_denominators(self):
         self.assertEqual(metrics.revenue(100000, 65000)["value"], 65)
         self.assertEqual(metrics.effort(3, 3, 20, 20, True)["state"], "fail")
@@ -45,8 +86,10 @@ class MetricTests(unittest.TestCase):
         cases = {
             "revenue": [[10, 0], [3, 1], [0, 0], [None, 0], [1, 2], [0.3, 0.1]],
             "effort": [[3, 5, 20, 20], [3, 3, 1, 1], [3, 3, 1, 1, True],
-                       [1, 2, None, 0], [2, 3, 0, 2], [-1, 0, 1, 1], [1e-300, 1e300, 1, 1]],
-            "speed": [[60, 20, 19, 19, 5, 59], [60, 100, 93, 100, 24, 120],
+                       [3, 3, 20, 19], [3, 3, 0, 0], [1, 2, None, 0], [2, 3, 0, 2],
+                       [-1, 0, 1, 1], [1e-300, 1e300, 1, 1]],
+            "speed": [[60, *args] for args, _ in SPEED_CASES] + [
+                      [60, 20, 19, 19, 5, 59],
                       [60, 0, 0, 0], [60, 10, 0, 0], [0, None, None, None],
                       [60, 1, 1, 0], [60, 2, 1, 2, 5, 1], [None, 1, 0, 0], [60, 5, 0, 0, 0]],
             "revocation": [[0, 0, 0], [4, None, 0], [4, 3, 1], [4, 2, 0], [3, 3, 0],

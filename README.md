@@ -4,16 +4,13 @@
 
 ## Run locally
 
-Use Python 3.13 in the project root. If the supplied `.venv` is populated, skip installation. Otherwise create it with **one** of these options. Dependencies are in [pyproject.toml](pyproject.toml), including NumPy and scikit-learn. The test extra installs HTTPX.
-
-With uv
+Use Python 3.13 in the project root. **Recommended** — sync the project and test dependencies with uv using the committed [uv.lock](uv.lock). This creates or updates `.venv`.
 
 ```sh
-uv venv --python 3.13 .venv
-uv pip install --python .venv/bin/python -e '.[test]'
+uv sync --locked --python 3.13 --extra test
 ```
 
-With venv and pip
+**Unlocked alternative** — venv and pip resolve the ranges in [pyproject.toml](pyproject.toml) without using `uv.lock`. Dependency versions and model results may differ.
 
 ```sh
 python3.13 -m venv .venv
@@ -34,7 +31,7 @@ Open http://127.0.0.1:8765 and select **ML triage**. The first request fits the 
 
 ```sh
 node --test
-.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -B -m unittest discover -s tests
 ```
 
 Node 18+ runs the browser calculations and in-memory dashboard tests. The contract test uses the project virtual environment to supply real FastAPI responses without opening a socket. Python checks the model, holdouts, malformed requests, static assets, replay and metric parity with JavaScript.
@@ -100,6 +97,12 @@ The dashboard shows each result, its proposed benchmark and the evidence used. T
 | Acknowledgement | Withdrawals acknowledged within the declared SLA ÷ all withdrawals, including unacknowledged ones | ≥95% | 93 / 100 within 60 seconds = **93%** |
 | Revocation effectiveness | Confirmed blocked future fetches ÷ all sampled withdrawals, including allowed and unknown outcomes | 100% | 3 / 5 = **60%** |
 
+### How to measure effort and acknowledgement
+
+For effort, pair each grant with one withdrawal for the same purpose, device and user journey. Count mandatory steps on both paths and compute each median over the same complete pairs. Both journey counts must be equal and positive. Equal counts alone cannot verify the pairing. Report exclusions and flag extra withdrawal blockers separately.
+
+For acknowledgement, include every withdrawal in the percentage. Use only acknowledged requests for the optional latency summaries. The median averages the two middle times for even samples. With a strict majority on time, the median must be at or below the SLA. With a strict majority late, it must exceed the SLA. At an even split it can fall on either side or equal the SLA. The nearest-rank p95 is at or below the SLA exactly when at least `ceil(0.95 × acknowledged)` requests were on time. Leave unavailable summaries blank. With zero acknowledgements both must be blank.
+
 ### How to measure revocation
 
 Define the sample and follow-up interval before reviewing outcomes. Use one planned fetch per withdrawal under the **same consent**, strictly after withdrawal. Record the interval and evidence source in the optional reference field. The illustrative audit uses a separate five-case synthetic test set for check 04. Its 100 withdrawal records for check 03 are represented by aggregate counts.
@@ -119,7 +122,7 @@ Expand **Import a local CSV** in the scorecard. Use plain comma-separated fields
 - [Original acknowledgement CSV](sample-acknowledgements.csv) uses `request_id,ack_seconds`. Set a positive SLA first. Blank seconds mean no recorded acknowledgement. Only check 03 changes.
 - [Paired event CSV](sample-events.csv) uses `request_id,withdrawn_at,acknowledged_at,fetch_at,fetch_outcome`. Use UTC timestamps such as `2026-12-01T09:00:00Z` or `2026-12-01T09:00:00.001Z`. Withdrawal time is required. Acknowledgement may be blank or at or after withdrawal. A recorded fetch must be strictly later than withdrawal. Both `blocked` and `allowed` require a fetch time. Use `unknown` or a blank outcome for missing evidence, leaving the fetch time blank if no test occurred. This updates checks 03 and 04 and resets disclosure to Unknown. With no SLA, check 04 still works.
 
-The SLA boundary is inclusive. Median and p95 use nearest rank over acknowledged cases only. Changing the SLA recalculates the on-time count from imported durations until you manually edit an acknowledgement count or latency. Changing the SLA for manual data requires updating its on-time count yourself.
+The SLA boundary is inclusive. Changing the SLA recalculates the on-time count from imported durations until you manually edit an acknowledgement count or latency. Changing the SLA for manual data requires updating its on-time count yourself.
 
 ## Privacy and limits
 
@@ -131,7 +134,9 @@ All metrics are proposed research benchmarks, not statutory requirements, legal 
 
 ## Evidence and assumptions
 
-The [Sahamati implementation circular, 1 Dec 2026](https://sahamati.org.in/wp-content/uploads/2026/12/261201-Economic-Model-Implementation-Circular.pdf) and [economic model FAQ](https://sahamati.org.in/frequently-asked-questions-on-the-economic-model/) inform the simulator. Count one successful data packet per account as one billable fetch. The seven-month band is **₹2.680–₹3.350** for the AA utility and **₹5.880–₹6.550** for the ecosystem total per packet. The calculator multiplies only the AA component by hypothetical volume, excluding tax. All bands retain the 1 Dec 2026 schedule. A January 2027 short-band update could not be independently verified.
+The simulator uses the [Sahamati implementation circular, 1 Dec 2026](https://sahamati.org.in/wp-content/uploads/2026/12/261201-Economic-Model-Implementation-Circular.pdf) and [economic model FAQ](https://sahamati.org.in/frequently-asked-questions-on-the-economic-model/). Count one successful data packet per account as one billable fetch. The seven-month band is **₹2.680–₹3.350** for the AA utility and **₹5.880–₹6.550** for the ecosystem total per packet. The calculator multiplies only the AA component by hypothetical volume, excluding tax.
+
+The [Sahamati circular dated 22 Dec 2026](https://sahamati.org.in/wp-content/uploads/2026/12/261221-Economic-Model-Update-Circular.pdf) announces changes to the Deposit FI types fee matrix **effective 1 Jan 2027**. The 1-day DPU band will cover 1–2 days and the 2–5-day band will cover 3–5 days. The seven-month band and all corresponding fee values remain unchanged. The simulator retains the **1 Dec 2026** schedule for every band.
 
 The [Sahamati consent guidelines](https://github.com/Sahamati/customer-experience-guidelines/blob/main/consent-guidelines.md) distinguish consent life (permission to access) from data life (retention of previously shared copies). The DPDP Rules below provide regulatory context. The four audit thresholds are research proposals.
 
@@ -139,6 +144,14 @@ The [Sahamati consent guidelines](https://github.com/Sahamati/customer-experienc
 - [Sahamati December 2026 economic model announcement](https://sahamati.org.in/media-article/account-aggregator-ecosystem-moves-towards-a-sustainable-economic-model-from-december-01-2026/)
 - [DPDP Rules 2025](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf), First Schedule, Part B.
 - [The Unpaid No — research post](https://www.linkedin.com/feed/update/urn:li:activity:7541144132631642112/)
+
+## Who could use it
+
+Consent designers could compare matched paths to pinpoint extra withdrawal steps. Regulators could ask for evidence behind a reported block rate, including how many follow-up tests were inconclusive. Businesses could use the replay to investigate cases where a prompt acknowledgement was followed by a successful fetch.
+
+**Proposed pilot** — Start with one consent flow in a test environment. Run paired journeys with synthetic accounts, log each event in UTC and schedule one follow-up fetch per withdrawal. Have the design and engineering teams review failures together, change the flow and repeat the same cases. Compare mandatory steps, on-time acknowledgements, allowed fetches and unresolved outcomes before and after.
+
+Two public comments on [The Unpaid No](https://www.linkedin.com/feed/update/urn:li:activity:7541144132631642112/) highlighted the need for timestamped event logs and a clear distinction between stopping future access and retaining previously shared data. This is qualitative feedback only. It establishes neither customer validation nor a partnership.
 
 ## Project status
 

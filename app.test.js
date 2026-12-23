@@ -82,6 +82,30 @@ test('sample, independent disclosure, validation, JSON and reset through index.h
   assert.equal(ui.export.disabled,true);
 });
 
+test('contradictory timing or unpaired journeys block export and print until corrected',async()=>{
+  const {ui,edit,report}=loadApp();
+  ui.sample.click();
+  const blocked=()=>{
+    assert.equal(ui.export.disabled,true);
+    assert.equal(ui.print.disabled,true);
+  };
+  edit('ontime','100');
+  edit('p50','120');
+  edit('p95','180');
+  assert.equal(ui.speedStatus.textContent,'Check inputs');
+  blocked();
+  edit('p50','');
+  blocked();
+  edit('p95','60');
+  assert.equal((await report()).results.speed.p50,null);
+  edit('withdrawN','19');
+  assert.equal(ui.effortStatus.textContent,'Check inputs');
+  blocked();
+  edit('withdrawN','20');
+  assert.equal((await report()).results.effort.value,5/3);
+  assert.equal(ui.print.disabled,false);
+});
+
 test('both CSV fixtures, SLA changes and rejected imports through index.html',async()=>{
   const {ui,edit,upload,report}=loadApp();
   edit('retention','yes');
@@ -93,6 +117,7 @@ test('both CSV fixtures, SLA changes and rejected imports through index.html',as
   assert.doesNotMatch(JSON.stringify(first),/test-01|withdrawn_at|latencies/);
   edit('sla','60');
   assert.equal(ui.speedVal.textContent,'60%');
+  assert.equal((await report()).results.speed.p50,40);
   edit('sla','0');
   assert.equal(ui.export.disabled,true);
   edit('sla','75');

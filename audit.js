@@ -19,9 +19,10 @@ const v=dependent/total*100;return result(v===0?'pass':'fail',v,v===0?'No condit
 }
 function effort(grant,withdraw,grantN,withdrawN,blockers=false){
 grant=num(grant);withdraw=num(withdraw);grantN=num(grantN);withdrawN=num(withdrawN);
+if(grantN!==null&&withdrawN!==null&&grantN!==withdrawN)return error('Pair each grant with one withdrawal. The journey counts must match.');
 if([grant,withdraw,grantN,withdrawN].some(x=>x===null))return none();
-if(![grant,withdraw,grantN,withdrawN].every(valid)||!Number.isInteger(grantN)||!Number.isInteger(withdrawN))return error('Enter valid non-negative steps and whole-number sample sizes.');
-if(!grant||!grantN||!withdrawN)return none('A matched sample and non-zero grant step count are needed.');
+if(![grant,withdraw,grantN,withdrawN].every(valid)||!Number.isSafeInteger(grantN)||!Number.isSafeInteger(withdrawN))return error('Enter valid non-negative steps and whole-number sample sizes.');
+if(!grant||!grantN)return none('At least one matched pair and a positive median grant step count are needed.');
 const v=withdraw/grant;
 if(!Number.isFinite(v))return error('Withdrawal effort exceeds the numeric range.');
 return result(v<=1&&!blockers?'pass':'fail',v,blockers?'Additional mandatory blockers were reported.':v<=1?'Withdrawal requires no more median steps than granting.':'Withdrawal requires more median steps than granting.');
@@ -30,8 +31,16 @@ function speed(sla,requests,ontime,acked,p50,p95){
 const vals=[sla,requests,ontime,acked,p50,p95].map(num);[sla,requests,ontime,acked,p50,p95]=vals;
 if(sla!==null&&(!valid(sla)||sla===0))return error('Enter a positive SLA.');
 if([sla,requests,ontime,acked].some(x=>x===null))return none();
-if(![requests,ontime,acked].every(x=>valid(x)&&Number.isInteger(x))||ontime>acked||acked>requests)return error('Use a positive SLA and consistent counts: on-time ≤ acknowledged ≤ total.');
+if(![requests,ontime,acked].every(x=>valid(x)&&Number.isSafeInteger(x))||ontime>acked||acked>requests)return error('Use a positive SLA and consistent counts: on-time ≤ acknowledged ≤ total.');
 if((p50!==null&&!valid(p50))||(p95!==null&&!valid(p95))||(p50!==null&&p95!==null&&p95<p50)||(acked===0&&(p50!==null||p95!==null)))return error('Check acknowledgement latency values.');
+// With an even split the two middle times straddle the inclusive SLA.
+const late=acked-ontime;
+if(p50!==null&&ontime!==late&&(p50<=sla)!==(ontime>late))
+  return error('Median acknowledgement time conflicts with the on-time count and SLA.');
+// ceil(0.95 * n) without floating-point rounding at large counts.
+const rank95=acked-Math.floor(acked/20);
+if(p95!==null&&(p95<=sla)!==(ontime>=rank95))
+  return error('95th percentile conflicts with the on-time count and SLA.');
 if(requests===0)return none('No withdrawal requests to assess.');
 const v=100*ontime/requests;return {...result(v>=95?'pass':'fail',v,`${requests-acked} unacknowledged; ${acked-ontime} acknowledged late.`),p50,p95,sla};
 }
@@ -42,7 +51,12 @@ if(selected.some(x=>!valid(x)))return null;
 const low=Math.min(...selected),high=Math.max(...selected);
 return {fetches,feeLow:low,feeHigh:high,low:fetches*low,high:fetches*high,noFetch:0,period,tier};
 }
-function percentile(values,p){if(!values.length)return null;let a=[...values].sort((x,y)=>x-y);return a[Math.max(0,Math.ceil(p*a.length)-1)];}
+function percentile(values,p){
+  if(!values.length)return null;
+  const a=[...values].sort((x,y)=>x-y),middle=a.length/2;
+  if(p===.5&&a.length%2===0)return a[middle-1]/2+a[middle]/2;
+  return a[Math.max(0,Math.ceil(p*a.length)-1)];
+}
 // One observation per sampled withdrawal. Unresolved cases stay in the base.
 function revocation(withdrawals,blocked,allowed){
   const counts=[withdrawals,blocked,allowed];

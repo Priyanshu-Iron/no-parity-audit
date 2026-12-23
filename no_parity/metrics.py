@@ -38,7 +38,7 @@ def _valid(*values: float) -> bool:
 
 
 def _counts(*values: float) -> bool:
-    return _valid(*values) and all(int(x) == x for x in values)
+    return _valid(*values) and all(int(x) == x and x <= MAX_COUNT for x in values)
 
 
 def revenue(total: Number, dependent: Number) -> Metric:
@@ -59,12 +59,14 @@ def revenue(total: Number, dependent: Number) -> Metric:
 
 def effort(grant: Number, withdraw: Number, grant_n: int | None,
            withdraw_n: int | None, blockers: bool = False) -> Metric:
+    if grant_n is not None and withdraw_n is not None and grant_n != withdraw_n:
+        return _error("Pair each grant with one withdrawal. The journey counts must match.")
     if grant is None or withdraw is None or grant_n is None or withdraw_n is None:
         return _missing()
     if not _valid(grant, withdraw) or not _counts(grant_n, withdraw_n):
         return _error("Enter valid non-negative steps and whole-number sample sizes.")
-    if not grant or not grant_n or not withdraw_n:
-        return _missing("A matched sample and non-zero grant step count are needed.")
+    if not grant or not grant_n:
+        return _missing("At least one matched pair and a positive median grant step count are needed.")
     value = withdraw / grant
     if not isfinite(value):
         return _error("Withdrawal effort exceeds the numeric range.")
@@ -88,6 +90,14 @@ def speed(sla: Number, requests: int | None, ontime: int | None, acked: int | No
     latencies = [x for x in (p50, p95) if x is not None]
     if not _valid(*latencies) or latencies != sorted(latencies) or (not acked and latencies):
         return _error("Check acknowledgement latency values.")
+    # With an even split the two middle times straddle the inclusive SLA.
+    late = acked - ontime
+    if p50 is not None and ontime != late and (p50 <= sla) != (ontime > late):
+        return _error("Median acknowledgement time conflicts with the on-time count and SLA.")
+    # ceil(0.95 * n) without floating-point rounding at large counts.
+    rank95 = acked - acked // 20
+    if p95 is not None and (p95 <= sla) != (ontime >= rank95):
+        return _error("95th percentile conflicts with the on-time count and SLA.")
     if not requests:
         return _missing("No withdrawal requests to assess.")
     value = 100.0 * ontime / requests
@@ -101,7 +111,7 @@ def speed(sla: Number, requests: int | None, ontime: int | None, acked: int | No
 
 def revocation(withdrawals: int | None, blocked: int | None, allowed: int | None) -> Metric:
     counts = [x for x in (withdrawals, blocked, allowed) if x is not None]
-    if not _counts(*counts) or any(x > MAX_COUNT for x in counts):
+    if not _counts(*counts):
         return _error("Enter non-negative whole counts for all three fields.")
     if withdrawals is not None and (blocked or 0) + (allowed or 0) > withdrawals:
         return _error("Blocked plus allowed cannot exceed sampled withdrawals.")
@@ -133,4 +143,10 @@ def retention_disclosure(answer: str | None) -> Disclosure:
 
 
 def percentile(values: list[float], p: float) -> Number:
-    return sorted(values)[max(0, ceil(p * len(values)) - 1)] if values else None
+    if not values:
+        return None
+    ordered = sorted(values)
+    if p == .5 and len(values) % 2 == 0:
+        middle = len(values) // 2
+        return ordered[middle - 1] / 2 + ordered[middle] / 2
+    return ordered[max(0, ceil(p * len(values)) - 1)]

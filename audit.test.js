@@ -5,6 +5,29 @@ test('acknowledgement uses all requests',()=>{assert.equal(A.speed(60,100,93,100
 test('official rate scenarios',()=>{const x=A.scenario(11.3,'seven','range');assert.equal(x.low.toFixed(2),'30.28');assert.equal(x.high.toFixed(2),'37.86');assert.equal(A.scenario(11.3,'month','range').low.toFixed(2),'4.78');assert.equal(A.scenario(0,'seven','range').low,0);assert.equal(A.scenario(-1,'seven'),null)});
 test('CSV unacknowledged and duplicates',()=>{const s=A.parseLog('request_id,ack_seconds\na,15\nb,30\nc,\nd,70',60);assert.deepEqual(s,{requests:4,acked:3,ontime:2,p50:30,p95:70});assert.throws(()=>A.parseLog('request_id,ack_seconds\na,1\na,2',60),/Duplicate/);assert.throws(()=>A.parseLog('request_id,ack_seconds\na,-4',60),/Invalid/)});
 
+test('effort needs at least one pair and equal counts',()=>{
+  assert.equal(A.effort(3,3,20,19).state,'error');
+  assert.equal(A.effort(3,3,0,1).state,'error');
+  assert.equal(A.effort(3,3,0,0).state,'none');
+  assert.equal(A.effort(3,3,1,null).state,'none');
+});
+
+test('SLA bounds use acknowledged cases for each optional percentile',()=>{
+  assert.equal(A.speed(60,100,100,100,120,180).state,'error');
+  assert.equal(A.speed(60,100,0,100,60).state,'error');
+  assert.equal(A.speed(60,100,3,5,61).state,'error');
+  assert.equal(A.speed(60,100,2,5,60).state,'error');
+  for(const median of [45,60,75]){
+    assert.equal(A.speed(60,100,2,4,median,90).state,'fail');
+  }
+  assert.equal(A.speed(60,100,19,20,null,60).state,'fail');
+  assert.equal(A.speed(60,100,19,20,null,61).state,'error');
+  assert.equal(A.speed(60,100,19,21,null,60).state,'error');
+  assert.equal(A.speed(60,100,19,21,null,61).state,'fail');
+  assert.equal(A.speed(60,100,0,0,null,0).state,'error');
+  assert.equal(A.speed(60,100,100,100).p95,null);
+});
+
 test('revocation includes unknowns and requires every withdrawal to have a confirmed block',()=>{
   const mixed=A.revocation('5','3','1');
   assert.equal(mixed.value,60);
@@ -50,7 +73,7 @@ test('paired events use independent denominators for timing and confirmed blocks
   assert.equal(data.requests,5);
   assert.equal(data.acked,2);
   assert.equal(data.ontime,2);
-  assert.equal(data.p50,0);
+  assert.equal(data.p50,.0005);
   assert.equal(data.p95,.001);
   assert.deepEqual(data.revocation,A.revocation(5,1,1));
   assert.equal(data.revocation.unknown,3);
