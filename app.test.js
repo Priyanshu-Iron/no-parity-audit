@@ -7,17 +7,30 @@ const vm=require('node:vm');
 const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8');
 
 // Exercise the scripts linked by index.html in order, with in-memory controls and downloads.
-function loadApp(){
+function loadApp(fetch){
   const html=read('index.html');
   const ui={};
+  function control(){
+    return {value:'',style:{},validity:{},children:[],selectedOptions:[{textContent:''}],
+      scrollIntoView(){},checkValidity(){return true;},click(){},
+      setAttribute(key,value){this[key]=value;},
+      append(...nodes){this.children.push(...nodes);},
+      replaceChildren(...nodes){this.children=nodes;},
+      addEventListener(name,handler){
+        const previous=this[name];
+        this[name]=(...args)=>{previous?.(...args);return handler(...args);};
+      }};
+  }
   for(const [,id] of html.matchAll(/\bid="([^"]+)"/g)){
     assert.ok(!ui[id],'duplicate ID '+id);
-    ui[id]={value:'',style:{},validity:{},scrollIntoView(){},
-      addEventListener(name,handler){this[name]=handler;}};
+    ui[id]=control();
   }
+  ui.replaySla.value='60';
   let blob;
   const context=vm.createContext({
-    document:{getElementById:id=>ui[id],createElement:()=>({click(){}})},
+    document:{getElementById:id=>ui[id],createElement:control},
+    location:fetch?{protocol:'http:',hostname:'127.0.0.1'}:{protocol:'file:'},
+    fetch,AbortController,clearTimeout,
     Blob,URL:{createObjectURL(data){blob=data;return 'blob:test';}},setTimeout(){}
   });
   context.window=context;
@@ -94,4 +107,91 @@ test('both CSV fixtures, SLA changes and rejected imports through index.html',as
   edit('ontime','1');
   edit('sla','10');
   assert.equal(ui.speedVal.textContent,'10%');
+});
+
+test('offline scorecard has no triage appendix',async()=>{
+  const {ui,report}=loadApp();
+  assert.match(ui.triageStatus.textContent,/Offline/);
+  ui.sample.click();
+  assert.equal((await report()).syntheticTriage,undefined);
+});
+
+const python=path.join(__dirname,'.venv','bin','python');
+test('actual local responses drive triage, repair and opt-in evidence', {
+  skip:fs.existsSync(python)?false:'Requires project .venv'
+},async()=>{
+  // Exercise the contract with real ASGI responses, without a browser or listening socket.
+  const responses=JSON.parse(require('node:child_process').execFileSync(python,['-c',`
+import json
+from fastapi.testclient import TestClient
+from no_parity.api import app
+with TestClient(app) as c:
+    print(json.dumps([
+        c.post('/api/replay', json={}).json(),
+        c.post('/api/triage', json={}).json(),
+        c.post('/api/replay', json={'repair': True}).json(),
+        c.post('/api/triage', json={'repair': True}).json(),
+        c.post('/api/triage', json={'repair': True, 'scenario': {
+            'fetch_outcome': 'allowed', 'retries': 0}}).json()
+    ]))
+`],{cwd:__dirname,encoding:'utf8'}));
+  const requests=[];
+  const {ui,report}=loadApp(async(url,options)=>{
+    requests.push([url,JSON.parse(options.body),options.mode,options.credentials]);
+    if(!responses.length)throw Error('offline');
+    const data=responses.shift();
+    return {ok:true,json:async()=>data};
+  });
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  await settle();
+  ui.sample.click();
+  assert.equal(ui.inspectTitle.textContent,'test-03');
+  assert.match(ui.fetchEvidence.textContent,/rule flag/);
+  assert.match(ui.scoreEvidence.textContent,/no alert/);
+  assert.equal(ui.riskList.children.length,5);
+  assert.equal(ui.comparisonRows.children.length,4);
+  assert.equal((await report()).syntheticTriage,undefined);
+  ui.attachCase.checked=true;
+  ui.attachCase.change();
+  const appendix=(await report()).syntheticTriage;
+  assert.equal(appendix.case.id,'test-03');
+  assert.equal(appendix.model.evaluation.normal,300);
+  assert.equal(ui.reportCase.hidden,false);
+  ui.riskList.children[2].click();
+  assert.match(ui.scoreEvidence.textContent,/Unscored/);
+  assert.equal(ui.reportCase.hidden,true);
+  assert.equal((await report()).syntheticTriage,undefined);
+
+  await ui.repair.click();
+  await settle();
+  assert.match(ui.fetchSource.textContent,/retest/);
+  assert.equal(ui.riskList.children[0].value,'test-02');
+  assert.equal(ui.fetchEvidence.textContent,'Blocked');
+  assert.equal(ui.accessVal.textContent,'60%');
+  ui.ack_seconds.value='2';
+  ui.notification_seconds.value='3';
+  await ui.scenarioForm.submit({preventDefault(){}});
+  assert.match(ui.scenarioNote.textContent,/after notification/);
+  assert.equal(requests.length,4);
+  ui.ack_seconds.value=ui.notification_seconds.value='';
+  ui.retries.value='0';
+  ui.fetch_outcome.value='allowed';
+  await ui.scenarioForm.submit({preventDefault(){}});
+  assert.deepEqual(requests[4],['/api/triage',{repair:true,scenario:{
+    ack_seconds:null,notification_seconds:null,retries:0,grant_steps:null,withdrawal_steps:null,
+    fetch_outcome:'allowed'}},'same-origin','omit']);
+  assert.equal(ui.inspectTitle.textContent,'scenario');
+  assert.match(ui.scoreEvidence.textContent,/Unscored/);
+  assert.match(ui.fetchEvidence.textContent,/rule flag/);
+  ui.includeTriage.checked=true;
+  ui.includeTriage.change();
+  assert.equal((await report()).syntheticTriage.case.inputs.retries,0);
+  ui.scenarioForm.input();
+  assert.equal((await report()).syntheticTriage,undefined);
+  assert.equal(ui.triageResults.hidden,true);
+  await ui.loadCases.click();
+  assert.match(ui.triageStatus.textContent,/unavailable/);
+  assert.equal((await report()).results.revocation.value,60);
+  assert.deepEqual(requests.map(x=>x[0]),['/api/replay','/api/triage','/api/replay',
+    '/api/triage','/api/triage','/api/triage']);
 });

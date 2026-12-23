@@ -5,14 +5,15 @@
 <meta name="description" content="No-Parity Audit: inspect consent incentives, withdrawal effort, acknowledgement speed and revocation effectiveness.">
 <title>No-Parity Audit | Make the right to say no measurable.</title>
 <link rel="stylesheet" href="styles.css">
-<script defer src="audit.js"></script><script defer src="app.js"></script><script defer src="replay.js"></script>
+<script defer src="audit.js"></script><script defer src="app.js"></script><script defer src="replay.js"></script><script defer src="triage.js"></script>
 </head>
 <body>
-<header class="nav"><a class="brand" href="#top"><span class="brandmark" aria-hidden="true">N<span>–</span></span><span>NO-PARITY <small>AUDIT LAB</small></span></a><nav aria-label="Navigation"><a href="#audit">Audit</a><a href="#replay">Replay</a><a href="#economics">Economics</a><a href="#methodology">Methodology</a></nav><span class="badge">● LOCAL ONLY</span></header>
+<header class="nav"><a class="brand" href="#top"><span class="brandmark" aria-hidden="true">N<span>–</span></span><span>NO-PARITY <small>AUDIT LAB</small></span></a><nav aria-label="Navigation"><a href="#audit">Audit</a><a href="#replay">Replay</a><a href="#triage">ML triage</a><a href="#economics">Economics</a><a href="#methodology">Methodology</a></nav><span class="badge">● LOCAL ONLY</span></header>
 <main id="top">
 <section class="hero">
 <div><p class="eyebrow">THE UNPAID NO / CHALLENGE 02</p><h1>Make saying <em>no</em><br>as fair as saying yes.</h1><p class="lead">Examine consent revenue, the effort to withdraw, how quickly withdrawal is acknowledged and whether it stops future access.</p><div class="hero-actions"><a href="#audit" class="button primary">Start an audit <span aria-hidden="true">↗</span></a><button class="button secondary" id="sample">Load illustrative audit</button></div><p class="disclaimer">No personal data required. Results are proposed research benchmarks, not findings of legal non-compliance.</p></div>
-<aside class="hero-card"><div class="section-label">AUDIT SIGNALS</div><div class="hero-graphic"><span class="yes-no">YES</span><span class="divider"></span><span class="yes-no no">NO</span></div><p class="statline"><b>01</b> Revenue dependence</p><p class="statline"><b>02</b> Withdrawal effort</p><p class="statline"><b>03</b> Acknowledgement speed</p><p class="statline"><b>04</b> Revocation effectiveness</p><p class="muted">Four independent checks. No weighted average that hides a weakness.</p></aside>
+<aside class="hero-card"><div class="section-label">AUDIT SIGNALS</div><div class="hero-graphic"><span class="yes-no">YES</span><span class="divider"></span><span class="yes-no no">NO</span></div><p class="statline"><b>01</b> Revenue dependence</p><p class="statline"><b>02</b> Withdrawal effort</p><p class="statline"><b>03</b> Acknowledgement speed</p><p class="statline"><b>04</b> Revocation effectiveness</p><p class="muted">Four independent checks. No weighted average that hides a weakness.</p>
+<a href="#triage" class="triage-link"><span>Explore anomaly triage<small>5 synthetic cases · Local ML</small></span><span aria-hidden="true">↓</span></a></aside>
 </section>
 <section class="section" id="audit">
 <div class="section-heading"><div><p class="eyebrow">01 / SCORECARD<span class="print-only"> · NO-PARITY AUDIT LAB</span></p><h2>Test a consent journey.</h2><p>Use synthetic or anonymous counts for one entity and reporting period. No live provider connection.</p></div><div class="tools"><button class="button secondary" id="reset">Reset</button><button class="button secondary" id="export" disabled>Export JSON ↓</button><button class="button secondary" id="print">Print / PDF</button></div></div>
@@ -32,6 +33,8 @@
     <p id="verifyNote" role="status"></p>
   </div>
 </div>
+<label class="check attach"><input type="checkbox" id="includeTriage" disabled autocomplete="off">
+<span id="attachLabel">Optional · Select a synthetic case in ML triage to attach it to JSON and PDF.</span></label>
 <details class="import" id="import">
   <summary>Import a local CSV for acknowledgement or paired events</summary>
   <p>Use random IDs only. Never include personal data. Use one row per withdrawal and the exact sample headers. Files stay in this tab (5 MB and 100,000 rows maximum).</p>
@@ -121,16 +124,90 @@
       <p id="replayNotice"></p>
       <span id="noticeAssessment"></span> Neither the notice nor a blocked fetch proves deletion.
     </div>
+    <a class="inline-link" href="#triage">Inspect this replay in ML triage ↓</a>
   </div>
   <p class="disclaimer">Proposed research targets only. No provider is contacted and no data is fetched or deleted. The repair simulates a new denial for the allowed case. Missing evidence stays unknown.</p>
 </section>
+<section class="section" id="triage" aria-labelledby="triageTitle">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">03 / ML TRIAGE</p>
+      <h2 id="triageTitle">Which case needs a closer look?</h2>
+      <p>Allowed fetches always come first. Isolation Forest highlights unusual timing and effort for review. Each signal stays separate from the four audit metrics.</p>
+    </div>
+    <span class="badge">SYNTHETIC ONLY</span>
+  </div>
+  <div class="triage-tools">
+    <p role="status" id="triageStatus">Waiting for local FastAPI…</p>
+    <div class="tools">
+      <a class="button secondary" href="#replay">Replay &amp; repair ↑</a>
+      <button class="button secondary" id="loadCases" disabled>Load seed cases</button>
+    </div>
+  </div>
+  <div id="triageResults" hidden>
+    <div class="workbench">
+      <div class="queue">
+        <h3>Review queue</h3>
+        <p>Access rule → model alert → gaps → routine. Higher scores first within each group.</p>
+        <div id="riskList"></div>
+      </div>
+      <article class="inspection" aria-live="polite">
+        <div class="metric-top"><h3 id="inspectTitle"></h3><span id="inspectPriority" class="status"></span></div>
+        <div class="signals">
+          <div><span>Later fetch · same consent</span><strong id="fetchEvidence"></strong><small id="fetchSource"></small></div>
+          <div><span>Model estimate · unusualness</span><strong id="scoreEvidence"></strong><small id="threshold"></small></div>
+        </div>
+        <p id="nextAction"></p>
+        <h4>Against synthetic normal telemetry</h4>
+        <table class="features">
+          <thead><tr><th>Feature</th><th>Observed</th><th>Median</th><th>P05 – P95</th><th class="plot-col">Position</th></tr></thead>
+          <tbody id="comparisonRows"></tbody>
+        </table>
+        <p class="note">Both delays start at withdrawal. Effort is withdrawal ÷ grant steps. <span class="plot-col">Shading spans the middle 90% on each row’s own scale. Dots mark observations.</span> These comparisons describe differences and cannot identify exact model contributions.</p>
+      </article>
+    </div>
+    <div class="validation">
+      <div><span>Normal training cases</span><strong id="baselineSize"></strong><small id="trainingSeed"></small></div>
+      <div><span>False alerts</span><strong id="falseAlerts"></strong><small>Held-out normal</small></div>
+      <div><span>Missed anomalies</span><strong id="missed"></strong><small>Held-out injected</small></div>
+      <div><b>How to read the model</b><p id="modelMethod"></p></div>
+    </div>
+    <p id="triageScope" class="disclaimer"></p>
+    <div class="triage-tools report-tools">
+      <label class="check"><input type="checkbox" id="attachCase" autocomplete="off"><span id="caseExportLabel"></span></label>
+      <a href="#audit" class="inline-link">Scorecard exports ↑</a>
+    </div>
+  </div>
+  <form id="scenarioForm" class="scenario" autocomplete="off">
+    <h3>Try your own scenario</h3>
+    <p>Compare one hypothetical withdrawal with the queue. Send only synthetic numbers and the selected outcome to local FastAPI. Leave unknowns blank. Missing features stay unscored.</p>
+    <fieldset id="scenarioFields" disabled>
+      <label>Acknowledgement (s)<input id="ack_seconds" type="number" min="0" max="604800" step="any" value="240" placeholder="Unknown"></label>
+      <label>Notification (s)<input id="notification_seconds" type="number" min="0" max="604800" step="any" value="55" placeholder="Unknown"></label>
+      <label>Retry count<input id="retries" type="number" min="0" max="10000" step="1" value="8" placeholder="Unknown"></label>
+      <label>Grant steps<input id="grant_steps" type="number" min="1" max="10000" step="1" value="3" placeholder="Unknown"></label>
+      <label>Withdrawal steps<input id="withdrawal_steps" type="number" min="0" max="10000" step="1" value="12" placeholder="Unknown"></label>
+      <label>Later fetch<select id="fetch_outcome"><option value="unknown">Unknown</option><option value="blocked" selected>Blocked</option><option value="allowed">Allowed</option></select></label>
+    </fieldset>
+    <div class="tools">
+      <button type="submit" id="evaluate" class="button primary" disabled>Evaluate scenario ↑</button>
+      <p class="note" id="scenarioNote" role="status"></p>
+    </div>
+  </form>
+</section>
+<section id="reportCase" class="print-only" hidden></section>
 <section class="section" id="economics">
-<div class="section-heading"><div><p class="eyebrow">03 / INCENTIVE SIMULATOR</p><h2>What could one yes be worth?</h2><p>Explore the published Account Aggregator utility fee under hypothetical pricing scenarios.</p></div><span class="badge dark">SCENARIO, NOT OBSERVED REVENUE</span></div>
+<div class="section-heading"><div><p class="eyebrow">04 / INCENTIVE SIMULATOR</p><h2>What could one yes be worth?</h2><p>Sahamati schedule · 1 Dec 2026. Each successful data packet per account counts as one billable fetch in this scenario.</p></div><span class="badge dark">SCENARIO, NOT OBSERVED REVENUE</span></div>
 <div class="sim"><div class="sim-input"><label>Successful billable fetches per fulfilled consent<input id="fetches" type="number" min="0" max="100000" step="any" value="11.3"></label><label>Data period<select id="periodFee"><option value="day">1 day / summary</option><option value="short">2–5 days</option><option value="week">1 week</option><option value="month">1 month</option><option value="four">4 months</option><option value="seven" selected>7 months</option><option value="thirteen">13 months</option></select></label><label>Monthly FIU volume tier<select id="tier"><option value="range" selected>All tiers (range)</option><option value="0">Tier 1 ≥10 million</option><option value="1">Tier 2 5–10 million</option><option value="2">Tier 3 1–5 million</option><option value="3">Tier 4 &lt;1 million</option></select></label><button id="baseline" class="button secondary">Reset to research scenario</button></div><div class="sim-output"><span class="section-label">AA UTILITY REVENUE (EXCLUDING TAX)</span><div class="comparison"><div><p>Consent → successful fetches</p><strong id="yesMoney">₹30.28–₹37.86</strong><div class="bar yesbar"></div></div><div><p>Refusal → no successful fetch</p><strong>₹0.00</strong><div class="bar nobar"></div></div></div><p id="feeCaption" class="note"></p></div></div>
+<p class="disclaimer">The seven-month band spans ₹2.680–₹3.350 for the AA utility and ₹5.880–₹6.550 for the total ecosystem per packet. Only the AA component enters the estimate. The January 2027 short-band update remains unverified and is excluded.</p>
 <p class="disclaimer">This is not DPDP pricing, profit, or the observed average value of a consent. Account Aggregators and DPDP Consent Managers are separate regimes. The historical 7B/620M ratio is only a scenario input; actual billable fetches, data type, volume and commercial terms vary.</p>
 </section>
-<section class="section methodology" id="methodology"><div><p class="eyebrow">04 / TRACEABILITY</p><h2>Evidence, not assumptions.</h2><p>The four thresholds are proposed audit benchmarks. They are not statutory requirements or proof that any provider violates a rule. Verify independently and disclose sample sizes, exclusions and missing records.</p>
+<section class="section methodology" id="methodology"><div><p class="eyebrow">05 / TRACEABILITY</p><h2>Evidence &amp; methodology.</h2><p>The four thresholds are proposed audit benchmarks. They are not statutory requirements or proof that any provider violates a rule. Verify independently and disclose sample sizes, exclusions and missing records.</p>
 <p>For revocation, pair each withdrawal with one planned later fetch for the same consent. Only a denial tied to withdrawal counts toward the 100% target. Allowed fetches show access continued. Timeouts, unrelated errors and missing tests count as unknown.</p>
-<p>Check the user-facing notice separately for an explanation of what happens to data already shared. Neither a notice nor a blocked fetch verifies deletion.</p></div><div class="source-list"><a href="https://sahamati.org.in/schedule-of-fees/" target="_blank" rel="noopener noreferrer"><b>01</b> Sahamati — Schedule of Fees ↗</a><a href="https://sahamati.org.in/frequently-asked-questions-on-the-economic-model/" target="_blank" rel="noopener noreferrer"><b>02</b> Sahamati — Economic Model FAQ ↗</a><a href="https://sahamati.org.in/media-article/account-aggregator-ecosystem-moves-towards-a-sustainable-economic-model-from-december-01-2026/" target="_blank" rel="noopener noreferrer"><b>03</b> Sahamati — network totals, 1 Dec 2026 ↗</a><a href="https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf" target="_blank" rel="noopener noreferrer"><b>04</b> DPDP Rules 2025, First Schedule ↗</a></div></section>
+<p>Check the user-facing notice separately for an explanation of what happens to data already shared. Consent life governs permission for future access. Data life concerns how long a recipient may keep shared data. Neither a notice nor a blocked fetch verifies deletion.</p>
+<p>Isolation Forest isolates unusual observations with random tree splits. The model learns only from synthetic normal cases. Held-out counts describe this simulation alone and cannot establish real-provider performance.</p></div><div class="source-list"><a href="https://sahamati.org.in/schedule-of-fees/" target="_blank" rel="noopener noreferrer"><b>01</b> Sahamati — Schedule of Fees ↗</a><a href="https://sahamati.org.in/frequently-asked-questions-on-the-economic-model/" target="_blank" rel="noopener noreferrer"><b>02</b> Sahamati — Economic Model FAQ ↗</a><a href="https://sahamati.org.in/media-article/account-aggregator-ecosystem-moves-towards-a-sustainable-economic-model-from-december-01-2026/" target="_blank" rel="noopener noreferrer"><b>03</b> Sahamati — network totals, 1 Dec 2026 ↗</a><a href="https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf" target="_blank" rel="noopener noreferrer"><b>04</b> DPDP Rules 2025, First Schedule ↗</a>
+<a href="https://sahamati.org.in/wp-content/uploads/2026/12/261201-Economic-Model-Implementation-Circular.pdf" target="_blank" rel="noopener noreferrer"><b>05</b> Sahamati — 1 Dec 2026 circular ↗</a>
+<a href="https://github.com/Sahamati/customer-experience-guidelines/blob/main/consent-guidelines.md" target="_blank" rel="noopener noreferrer"><b>06</b> Sahamati — Consent life &amp; data life ↗</a>
+<a href="https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html" target="_blank" rel="noopener noreferrer"><b>07</b> scikit-learn — Isolation Forest ↗</a></div></section>
 </main><footer><span>No-Parity Audit Lab · The Unpaid No</span><span>CSV files stay in this tab. No analytics or external API calls.</span></footer>
 </body></html>

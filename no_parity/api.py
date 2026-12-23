@@ -10,12 +10,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import metrics
 from .replay import Replay, load_seed, replay
+from .triage import Report, Scenario, triage
 
 app = FastAPI(title="No-Parity Audit Lab", docs_url=None, redoc_url=None)
 PACKAGE = Path(__file__).resolve().parent
 PUBLIC = PACKAGE / "static" if (PACKAGE / "static").is_dir() else PACKAGE.parent
 ASSETS = {
-    "index.html", "audit.js", "app.js", "replay.js", "styles.css",
+    "index.html", "audit.js", "app.js", "replay.js", "triage.js", "styles.css",
     "sample-events.csv", "sample-acknowledgements.csv",
 }
 
@@ -54,6 +55,11 @@ class ReplayInput(Input):
     repair: bool = False
 
 
+class TriageInput(Input):
+    repair: bool = False
+    scenario: Scenario | None = None
+
+
 class Results(TypedDict):
     revenue: metrics.Metric
     effort: metrics.Metric
@@ -90,6 +96,11 @@ def audit(data: AuditInput) -> Audit:
 @app.post("/api/replay")
 def run_replay(options: ReplayInput) -> Replay:
     return replay(load_seed(PUBLIC / "sample-events.csv"), options.sla, options.repair)
+
+
+@app.post("/api/triage")
+def run_triage(options: TriageInput) -> Report:
+    return triage(load_seed(PUBLIC / "sample-events.csv"), options.repair, options.scenario)
 
 
 @app.get("/", include_in_schema=False)

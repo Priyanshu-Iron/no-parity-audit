@@ -1,8 +1,10 @@
+from pathlib import Path
+import tomllib
 import unittest
 
 from fastapi.testclient import TestClient
 
-from no_parity.api import app
+from no_parity.api import ASSETS, app
 
 
 class ApiTests(unittest.TestCase):
@@ -11,11 +13,19 @@ class ApiTests(unittest.TestCase):
         self.addCleanup(self.client.close)
 
     def test_only_dashboard_files_are_served(self):
-        self.assertIn("replay.js", self.client.get("/").text)
-        for asset in ("index.html", "audit.js", "app.js", "replay.js", "styles.css",
+        page = self.client.get("/").text
+        self.assertIn("replay.js", page)
+        self.assertIn("triage.js", page)
+        root = Path(__file__).resolve().parents[1]
+        project = tomllib.loads((root / "pyproject.toml").read_text())
+        included = project["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+        self.assertEqual(included, {name: f"no_parity/static/{name}" for name in ASSETS})
+        for asset in ("index.html", "audit.js", "app.js", "replay.js", "triage.js", "styles.css",
                       "sample-events.csv", "sample-acknowledgements.csv"):
             with self.subTest(asset=asset):
-                self.assertEqual(self.client.get("/" + asset).status_code, 200)
+                response = self.client.get("/" + asset)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.content, (root / asset).read_bytes())
         for path in ("/README.md", "/.env", "/.git/config", "/no_parity/api.py", "/app.test.js",
                      "/pyproject.toml", "/%2e%2e%2fREADME.md", "/docs", "/redoc"):
             with self.subTest(path=path):

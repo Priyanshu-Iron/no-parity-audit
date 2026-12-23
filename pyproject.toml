@@ -4,13 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "no-parity-audit"
-version = "1.2.0"
-description = "Local consent audit calculator and synthetic revocation replay"
+version = "1.3.0"
+description = "Local consent audit, synthetic revocation replay and anomaly triage"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.115.6,<1",
     "pydantic>=2.10,<3",
     "uvicorn>=0.34,<1",
+    "numpy>=2.1,<3",
+    "scikit-learn>=1.10,<1.11",
 ]
 
 [project.optional-dependencies]
@@ -24,6 +26,7 @@ packages = ["no_parity"]
 "audit.js" = "no_parity/static/audit.js"
 "app.js" = "no_parity/static/app.js"
 "replay.js" = "no_parity/static/replay.js"
+"triage.js" = "no_parity/static/triage.js"
 "styles.css" = "no_parity/static/styles.css"
 "sample-events.csv" = "no_parity/static/sample-events.csv"
 "sample-acknowledgements.csv" = "no_parity/static/sample-acknowledgements.csv"

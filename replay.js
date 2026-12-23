@@ -107,7 +107,7 @@ function showReplay(data){
   $('replayData').hidden=false;
 }
 
-async function runReplay(repair){
+async function runReplay(repair,initial=false){
   const sla=Number($('replaySla').value);
   $('replayData').hidden=true;
   if(!Number.isFinite(sla)||sla<=0){
@@ -118,6 +118,7 @@ async function runReplay(repair){
   $('runReplay').disabled=$('repair').disabled=$('replaySla').disabled=true;
   try{
     showReplay(await postLocal('/api/replay',{sla,repair}));
+    if(!initial)loadTriage(repair);
   }catch{
     $('replayStatus').textContent='Replay unavailable. Start the local FastAPI server and retry. The browser calculator and CSV import still work.';
   }finally{
@@ -128,7 +129,7 @@ async function runReplay(repair){
 if(localApi){
   $('runReplay').addEventListener('click',()=>runReplay(false));
   $('repair').addEventListener('click',()=>runReplay(true));
-  runReplay(false);
+  runReplay(false,true);
 }else{
   $('replaySla').disabled=true;
   $('replayStatus').textContent='Offline mode · Open the local FastAPI dashboard for replay, or import sample-events.csv in the calculator above.';

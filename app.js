@@ -12,7 +12,7 @@ const n=id=>$(id).value;
 const rounded=(x,dp=1)=>Number(x.toFixed(dp)).toLocaleString('en-IN',{maximumFractionDigits:dp});
 const money=x=>'₹'+x.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const moneyRange=(a,b)=>a===b?money(a):money(a)+'–'+money(b);
-let lastAudit, importedLog, importVersion=0;
+let lastAudit, importedLog, importVersion=0, triageAppendix=null;
 
 function show(prefix,r,unit,scale){
   const badge=$(prefix+'Status');
@@ -85,7 +85,10 @@ function updateAudit(){
 function updateSim(){
   const s=A.scenario(n('fetches'),n('periodFee'),n('tier'));
   $('yesMoney').textContent=s?moneyRange(s.low,s.high):'—';
-  $('feeCaption').textContent=s?'AA fee per successful fetch: '+moneyRange(s.feeLow,s.feeHigh)+' × '+rounded(s.fetches,2)+' hypothetical billable fetches.':'Enter a valid non-negative count of successful fetches.';
+  const price=x=>'₹'+x.toFixed(3);
+  $('feeCaption').textContent=s?$('periodFee').selectedOptions[0].textContent+' · '+$('tier').selectedOptions[0].textContent+
+    ' · '+price(s.feeLow)+(s.feeHigh===s.feeLow?'':'–'+price(s.feeHigh))+' × '+s.fetches+' hypothetical billable packets.'
+    :'Enter a valid non-negative count of successful fetches.';
 }
 
 function clearImport(){
@@ -119,6 +122,7 @@ function reset(){
 
 function exportJson(){
   const report={...lastAudit,generatedAt:new Date().toISOString()};
+  if(triageAppendix)report.syntheticTriage=triageAppendix;
   const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
   const a=document.createElement('a');
   a.href=url;
