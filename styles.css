@@ -195,3 +195,10 @@
   #reportCase:not([hidden]){display:block;break-inside:avoid;margin-top:15px}
   #reportCase .features{font-size:10px}
 }
+
+.hosted-notice{
+  margin-top:20px;padding:14px 18px;border-left:4px solid var(--orange);
+  background:#fff3e6;font-size:14px;line-height:1.55;
+}
+.hosted-notice strong{display:block;margin-bottom:4px}
+@media print{.hosted-notice{display:none}}

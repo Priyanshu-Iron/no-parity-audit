@@ -1,16 +1,20 @@
-"""Local synthetic telemetry. Access evidence never enters the anomaly model."""
+"""Synthetic telemetry. Access evidence never enters the anomaly model."""
+
+from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
-from typing import Annotated, Literal, TypedDict
+from typing import TYPE_CHECKING, Annotated, Literal, TypedDict
 
-import numpy as np
-import sklearn
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sklearn.ensemble import IsolationForest
 
 from .replay import Journey, Outcome
+
+# Keep the dashboard and health check independent of scientific library startup.
+if TYPE_CHECKING:
+    import numpy as np
+    from sklearn.ensemble import IsolationForest
 
 SEED = 20261201
 BASELINE_SIZE = 1500
@@ -63,6 +67,8 @@ def telemetry(j: Journey) -> Scenario:
 
 
 def normal(rng: np.random.Generator, size: int) -> np.ndarray:
+    import numpy as np
+
     notification = rng.lognormal(np.log(3), .45, size)
     ack = notification + rng.lognormal(np.log(17), .75, size)
     retries = rng.poisson(.35, size)
@@ -72,6 +78,8 @@ def normal(rng: np.random.Generator, size: int) -> np.ndarray:
 
 
 def samples(seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    import numpy as np
+
     train, clean, injected = map(np.random.default_rng, np.random.SeedSequence(seed).spawn(3))
     baseline = normal(train, BASELINE_SIZE)
     held_out = normal(clean, 300)
@@ -121,6 +129,10 @@ class Detector:
 
 @cache
 def detector() -> Detector:
+    import numpy as np
+    import sklearn
+    from sklearn.ensemble import IsolationForest
+
     baseline, clean, injected = samples(SEED)
     forest = IsolationForest(n_estimators=160, max_samples=256, contamination=.05,
                              random_state=SEED, n_jobs=1).fit(baseline)

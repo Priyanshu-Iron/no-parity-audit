@@ -1,6 +1,8 @@
 # No-Parity Audit Lab
 
-**Make the right to say no measurable.** A local FastAPI demo for IRYS Challenge 02, developed as a practical extension of *The Unpaid No* research. Replay a synthetic withdrawal, review anomalous telemetry with a local Isolation Forest, or use the four-check scorecard entirely offline.
+**Make the right to say no measurable.** A FastAPI demo for IRYS Challenge 02, developed as a practical extension of *The Unpaid No* research. Replay a synthetic withdrawal, review anomalous telemetry with an Isolation Forest, or use the four-check scorecard entirely offline.
+
+**Public HTTPS demo** · Use only synthetic, non-sensitive data, including for files and free-text fields. Never use real audit data. Start with **Load illustrative audit**. See [what leaves the browser](#privacy-and-limits).
 
 ## Run locally
 
@@ -27,14 +29,23 @@ Open http://127.0.0.1:8765 and select **ML triage**. The first request fits the 
 
 **Offline fallback** — Open `index.html` directly. No installation is needed for the four checks, CSV import, JSON export, print or fee scenario. Browser receipts require Web Crypto. Replay, ML triage and **Check with Python** require FastAPI. If the API fails while the dashboard is open, the browser keeps its own results and shows an error. Restart the server and retry the action.
 
-### Tests
+## Render Free demo
+
+Use [render.yaml](render.yaml) as a [Blueprint](https://render.com/docs/blueprint-spec) from the repository root. When ready to publish, select the branch containing these changes in Render, review the single Free Python web service and its plan before applying, then open its HTTPS URL. No secrets, database, disk or external API accounts are needed. The service is public and unauthenticated.
+
+- The Blueprint [pins Python](https://render.com/docs/python-version) to 3.13.18. Render [provides uv](https://render.com/docs/uv-version) because the root contains `uv.lock`. The build runs `uv sync --frozen --no-dev --no-install-project`. Uvicorn imports the app from the checkout via `uv run --no-sync` so startup needs no dependency resolution. It binds to `0.0.0.0:$PORT` behind [Render HTTPS](https://render.com/docs/web-services).
+- [Free compute](https://render.com/docs/compute-plans) has 512 MB RAM and 0.1 CPU. Use one worker, a concurrency limit of 24 and one thread per numerical library. The first triage loads the scientific libraries and fits one cached synthetic forest. Health, scorecard and replay do not require that fit. Overlapping triage returns 503 with `Retry-After`. Wait briefly and use **Load seed cases** or evaluate again. These limits suit a small demo and provide no per-client quota.
+- [Free services sleep after 15 idle minutes](https://render.com/docs/free) and can take about a minute to wake. Hosted API calls allow 90 seconds. The scorecard remains usable if a request times out. Check cold-start latency and peak memory on the deployed instance, especially during the first triage.
+- Smoke check the public URL with `GET /healthz` (200, `{"status":"ok"}`), then open `/`. Confirm **PUBLIC HTTPS** and the synthetic-only notice. Load the illustrative audit, check Python agreement, replay a repair and evaluate the prefilled scenario. Use the Network panel to confirm that importing the sample CSV and verifying a downloaded receipt make no requests.
+
+## Tests
 
 ```sh
 node --test
 .venv/bin/python -B -m unittest discover -s tests
 ```
 
-Node 18+ runs the browser calculations and in-memory dashboard tests. The contract test uses the project virtual environment to supply real FastAPI responses without opening a socket. Python checks the model, holdouts, malformed requests, static assets, replay and metric parity with JavaScript.
+Node 18+ runs the browser calculations and in-memory dashboard tests. The local and simulated HTTPS dashboard tests use the project virtual environment for real FastAPI responses without a listening socket. Python checks the model, holdouts, malformed requests, static assets, replay and metric parity with JavaScript.
 
 ## Demo walkthrough · Up to 3 minutes
 
@@ -55,7 +66,7 @@ Keep a trusted copy of the receipt separately. Anyone who replaces both files ca
 .venv/bin/python -m no_parity.verify no-parity-audit.json no-parity-receipt.json
 ```
 
-**Optional Irys anchor** — The [official Irys JavaScript SDK](https://github.com/Irys-xyz/js-sdk) and [Irys documentation](https://docs.irys.xyz) are references for a possible future wallet-signed integration. Anchoring only a synthetic report’s digest would let reviewers compare a local copy without publishing the report. Even a digest can link copies, and erasure cannot be assumed. Any such experiment would require explicit approval and synthetic commitments only. This app performs no upload and neither implements nor verifies on-chain anchoring.
+**Optional Irys anchor** — The [official Irys JavaScript SDK](https://github.com/Irys-xyz/js-sdk) and [Irys documentation](https://docs.irys.xyz) are references for a possible future wallet-signed integration. Anchoring only a synthetic report’s digest would let reviewers compare a local copy without publishing the report. Even a digest can link copies, and erasure cannot be assumed. Any such experiment would require explicit approval and synthetic commitments only. The app sends no report, receipt or digest to an anchoring service.
 
 ## Replay a synthetic withdrawal
 
@@ -78,9 +89,9 @@ Replay uses its own SLA. It refreshes triage with the five seed cases and leaves
 - **Review order** puts allowed post-revocation fetches first, followed by model alerts, evidence gaps and routine cases. Within each group, higher scores come first, then unscored cases. A missing model input yields null score and flag. A missing fetch outcome leaves the separate access flag null. Even an unscored or low-scoring case can have a recorded allowed fetch. Only the synthetic fixture and hypothetical input supply outcomes. The app verifies no provider event.
 - **Evaluation** uses two independent random streams separate from training. One produces 300 normal rows. The other produces 120 rows in four equal groups. In feature order, the groups add `(+90,0,0,0)`, `(+25,+25,0,0)`, `(0,0,+5,+2)` and `(+180,+45,+7,+3)`. With NumPy 2.5.5 and scikit-learn 1.10.0 the model alone flagged **12/300** normals and missed **16/120** injected cases. Counts are recomputed at fit time. The generator, injection sizes and threshold determine these results. Atypical behaviour can be legitimate and single-feature delays can be missed. These counts say nothing about performance on real providers.
 
-### Local JSON API
+### JSON API
 
-Send JSON objects with `Content-Type: application/json`. The schema is at `/openapi.json`. The interactive documentation pages are disabled to avoid loading external assets.
+Send JSON objects with `Content-Type: application/json`. Request bodies over 4 KiB return HTTP 413, including streamed requests. This limit does not affect in-browser file imports. The schema is at `/openapi.json`. The interactive documentation pages are disabled to avoid loading external assets.
 
 | Endpoint | Request | Response |
 | --- | --- | --- |
@@ -139,7 +150,16 @@ The SLA boundary is inclusive. Changing the SLA recalculates the on-time count f
 
 ## Privacy and limits
 
-Use only synthetic or anonymous evidence. Never enter personal details, bank statements or private references. CSV parsing and live edits run in the browser. **Check with Python** sends only the aggregate measurements, blocker flag and disclosure choice to the same loopback origin. CSV contents, IDs, entity, reporting period and evidence reference stay in the tab unless you explicitly export or print. Replay sends only its SLA and repair flag. Triage sends only the repair flag and, on explicit evaluation, the five scenario values and selected outcome. The server keeps no submission history. The app uses no browser storage, analytics or third-party API calls. Source links open external sites only when selected.
+**Public HTTPS** uses the hosted backend at the same origin. Use synthetic, non-sensitive examples only. **Loopback** uses the local server at `localhost`, `127.0.0.1` or `[::1]`. Direct file access and non-loopback HTTP keep the calculator in browser-only mode. Never enter personal details, bank statements or private references.
+
+| Action | Sent to FastAPI in either server mode |
+| --- | --- |
+| Edit, import CSV, export, print or verify a receipt | Nothing. Raw CSV rows, request IDs, entity, period, evidence reference, report and receipt files and digest stay in the browser unless you save or share them yourself. |
+| Check with Python | Scorecard aggregates, including CSV-derived counts and timings, blocker flag and retention choice |
+| Replay | SLA and repair flag. The page starts with the default synthetic replay. |
+| ML triage | Repair flag on initial load and refresh. **Evaluate scenario** also sends five synthetic numbers or blanks and the selected fetch outcome. |
+
+The app stores no submissions, logs no request bodies and uses no browser storage, analytics or third-party API calls. The Blueprint disables Uvicorn access logs. The hosting platform can still process connection metadata. Source links open external sites only when selected.
 
 The app reads supplied outcomes and cannot independently verify their cause or perform a provider fetch. JSON includes audit context, aggregate inputs, results, benchmarks and the separate disclosure assessment. Imported rows and their IDs are excluded. **Include … and model evidence** adds the selected synthetic case only, its model settings, reference values, evaluation and caveats as a separate `syntheticTriage` appendix in JSON and print. The option defaults off and clears when the selection changes, results refresh or a scored scenario is edited. Print preview includes the AA scenario and sources. Disable browser headers and footers before sharing a PDF if they show a local file path.
 

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: no-parity-audit-lab
+    runtime: python
+    plan: free
+    buildCommand: uv sync --frozen --no-dev --no-install-project
+    startCommand: uv run --no-sync python -m uvicorn no_parity.api:app --host 0.0.0.0 --port $PORT --workers 1 --limit-concurrency 24 --timeout-keep-alive 5 --no-access-log
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.18"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: MKL_NUM_THREADS
+        value: "1"

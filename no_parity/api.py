@@ -1,6 +1,7 @@
-"""Loopback demo. Only the dashboard assets below are public."""
+"""Stateless demo. Only the dashboard assets below are public."""
 
 from pathlib import Path
+from threading import Lock
 from typing import Annotated, Literal, TypedDict
 
 from fastapi import FastAPI, HTTPException, Request
@@ -12,7 +13,10 @@ from . import metrics
 from .replay import Replay, load_seed, replay
 from .triage import Report, Scenario, triage
 
-app = FastAPI(title="No-Parity Audit Lab", docs_url=None, redoc_url=None)
+MAX_BODY_BYTES = 4096
+app = FastAPI(title="No-Parity Audit Lab", docs_url=None, redoc_url=None,
+              max_body_size=MAX_BODY_BYTES)
+triage_lock = Lock()
 PACKAGE = Path(__file__).resolve().parent
 PUBLIC = PACKAGE / "static" if (PACKAGE / "static").is_dir() else PACKAGE.parent
 ASSETS = {
@@ -74,10 +78,16 @@ class Audit(TypedDict):
 
 @app.exception_handler(RequestValidationError)
 async def invalid_input(request: Request, exc: RequestValidationError) -> JSONResponse:
-    # Don't echo submitted values (including non-JSON floats) in validation responses.
+    # Unexpected keys can contain submitted data too.
     return JSONResponse(status_code=422, content={
-        "detail": [{"loc": e["loc"], "type": e["type"]} for e in exc.errors()]
+        "detail": [{"loc": e["loc"][:-1] if e["type"] == "extra_forbidden" else e["loc"],
+                    "type": e["type"]} for e in exc.errors()]
     })
+
+
+@app.get("/healthz", include_in_schema=False)
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
 
 
 @app.post("/api/audit")
@@ -100,7 +110,14 @@ def run_replay(options: ReplayInput) -> Replay:
 
 @app.post("/api/triage")
 def run_triage(options: TriageInput) -> Report:
-    return triage(load_seed(PUBLIC / "sample-events.csv"), options.repair, options.scenario)
+    # A cold cache can otherwise fit multiple forests concurrently. Don't queue
+    # CPU-bound work behind another visitor or block the event loop.
+    if not triage_lock.acquire(blocking=False):
+        raise HTTPException(503, "Triage busy. Retry shortly.", headers={"Retry-After": "3"})
+    try:
+        return triage(load_seed(PUBLIC / "sample-events.csv"), options.repair, options.scenario)
+    finally:
+        triage_lock.release()
 
 
 @app.get("/", include_in_schema=False)

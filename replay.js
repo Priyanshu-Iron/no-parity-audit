@@ -1,16 +1,18 @@
 'use strict';
 
 // The calculator, CSV parser and exports never depend on these requests.
-async function postLocal(path, data){
-  if(!localApi)throw Error('Offline');
+async function postJson(path, data){
+  if(!apiEnabled)throw Error('Offline');
   const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),5000);
+  // Hosted requests may wake a sleeping instance. Triage loads ML libraries on first use.
+  const timeoutMs=hostedApi?90000:path==='/api/triage'?30000:5000;
+  const timeout=setTimeout(()=>controller.abort(),timeoutMs);
   try{
     const response=await fetch(path,{
       method:'POST',mode:'same-origin',redirect:'error',credentials:'omit',cache:'no-store',
       headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal
     });
-    if(!response.ok)throw Error('Local API error');
+    if(!response.ok)throw Error('API error');
     return await response.json();
   }finally{
     clearTimeout(timeout);
@@ -31,9 +33,9 @@ $('verify').addEventListener('click',async()=>{
   inputs.blockers=audit.inputs.blockers;
   inputs.retention=audit.inputs.retention||null;
   $('verify').disabled=true;
-  $('verifyNote').textContent='Checking with local Python…';
+  $('verifyNote').textContent='Checking with Python…';
   try{
-    const data=await postLocal('/api/audit',inputs);
+    const data=await postJson('/api/audit',inputs);
     if(audit!==lastAudit)return;
     const different=Object.keys(audit.results).filter(key=>!matchesResult(data.results[key],audit.results[key]));
     if(!matchesResult(data.retentionDisclosure,audit.retentionDisclosure))different.push('retention disclosure');
@@ -41,7 +43,7 @@ $('verify').addEventListener('click',async()=>{
       ? 'Results differ for '+different.join(', ')+'. Browser results retained.'
       : 'Python and browser results agree on all four checks and retention disclosure.';
   }catch{
-    if(audit===lastAudit)$('verifyNote').textContent='Python check failed. Using browser results. Check inputs and the local server, then retry.';
+    if(audit===lastAudit)$('verifyNote').textContent='Python check failed. Using browser results. Check inputs and the server, then retry.';
   }finally{
     if(audit===lastAudit)$('verify').disabled=false;
   }
@@ -114,19 +116,19 @@ async function runReplay(repair,initial=false){
     $('replayStatus').textContent='Enter a positive SLA in seconds.';
     return;
   }
-  $('replayStatus').textContent='Running the synthetic replay on local FastAPI…';
+  $('replayStatus').textContent='Running the synthetic replay on FastAPI…';
   $('runReplay').disabled=$('repair').disabled=$('replaySla').disabled=true;
   try{
-    showReplay(await postLocal('/api/replay',{sla,repair}));
+    showReplay(await postJson('/api/replay',{sla,repair}));
     if(!initial)loadTriage(repair);
   }catch{
-    $('replayStatus').textContent='Replay unavailable. Start the local FastAPI server and retry. The browser calculator and CSV import still work.';
+    $('replayStatus').textContent='Replay unavailable. Check the server and retry. The browser calculator and CSV import still work.';
   }finally{
     $('runReplay').disabled=$('repair').disabled=$('replaySla').disabled=false;
   }
 }
 
-if(localApi){
+if(apiEnabled){
   $('runReplay').addEventListener('click',()=>runReplay(false));
   $('repair').addEventListener('click',()=>runReplay(true));
   runReplay(false,true);

@@ -23,7 +23,7 @@ const receipts=(()=>{
     reportFile.disabled=receiptFile.disabled=!available;
     result.textContent='';
     note.textContent=available?'Export JSON first to save a receipt for that download.'
-      :'Web Crypto unavailable. JSON export still works. Try a current browser on localhost for receipts.';
+      :'Web Crypto unavailable. JSON export still works. Try a current browser over HTTPS or on localhost for receipts.';
   }
 
   async function capture(blob){

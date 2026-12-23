@@ -8,8 +8,8 @@ const {webcrypto,createHash}=require('node:crypto');
 const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8');
 
 // Exercise the scripts linked by index.html in order, with in-memory controls and downloads.
-function loadApp(fetch,crypto){
-  const html=read('index.html');
+function loadApp(fetch,crypto,location,asset=read){
+  const html=asset('index.html');
   const ui={};
   function control(){
     return {value:'',files:[],style:{},validity:{},children:[],selectedOptions:[{textContent:''}],
@@ -35,13 +35,13 @@ function loadApp(fetch,crypto){
       if(tag==='a')node.click=()=>{filename=node.download;};
       return node;
     }},
-    location:fetch?{protocol:'http:',hostname:'127.0.0.1'}:{protocol:'file:'},
+    location:location??(fetch?{protocol:'http:',hostname:'127.0.0.1'}:{protocol:'file:'}),
     fetch:fetch??((...args)=>offlineRequests.push(args)),crypto,AbortController,clearTimeout,
     Blob,URL:{createObjectURL(data){blob=data;return 'blob:test';}},setTimeout(){}
   });
   context.window=context;
   for(const [,src] of html.matchAll(/<script defer src="([^"]+)"/g)){
-    vm.runInContext(read(src),context,{filename:src});
+    vm.runInContext(asset(src),context,{filename:src});
   }
   return {
     ui,offlineRequests,
@@ -364,4 +364,85 @@ with TestClient(app) as c:
   assert.equal((await report()).results.revocation.value,60);
   assert.deepEqual(requests.map(x=>x[0]),['/api/replay','/api/triage','/api/replay',
     '/api/triage','/api/triage','/api/triage']);
+});
+
+test('remote HTTP keeps the calculator offline and HTTPS loopback remains local',async()=>{
+  const remote=loadApp(undefined,webcrypto,{protocol:'http:',hostname:'demo.example'});
+  remote.ui.sample.click();
+  assert.equal(remote.ui.verify.disabled,true);
+  assert.equal(remote.ui.modeBadge.textContent,'BROWSER ONLY');
+  assert.equal(remote.offlineRequests.length,0);
+  assert.equal((await remote.report()).results.revocation.value,60);
+  for(const hostname of ['localhost','127.0.0.1','[::1]']){
+    const {ui}=loadApp(async()=>({ok:false}),webcrypto,{protocol:'https:',hostname});
+    assert.equal(ui.modeBadge.textContent,'LOCAL ONLY');
+    assert.equal(ui.hostedNotice.hidden,true);
+    assert.match(ui.verifyNote.textContent,/local check/);
+  }
+});
+
+test('hosted HTTPS dashboard sends only demo inputs and keeps files in-browser',{
+  skip:fs.existsSync(python)?false:'Requires project .venv'
+},async()=>{
+  // Use the served entry page, scripts and JSON endpoints with a simulated HTTPS origin.
+  const call=(request=null)=>JSON.parse(require('node:child_process').execFileSync(python,['-B','-c',`
+import json, sys
+from fastapi.testclient import TestClient
+from no_parity.api import app, ASSETS
+request = json.load(sys.stdin)
+with TestClient(app, base_url="https://demo.example") as c:
+    if request is None:
+        result = {name: c.get("/" if name == "index.html" else "/" + name).text for name in ASSETS}
+    else:
+        response = c.post(request["url"], content=request["body"], headers=request["headers"])
+        response.raise_for_status()
+        result = response.json()
+    print(json.dumps(result))
+`],{cwd:__dirname,encoding:'utf8',input:JSON.stringify(request)}));
+  const assets=call();
+  assert.match(assets['index.html'],/Public HTTPS demo · Synthetic, non-sensitive data only/);
+  assert.doesNotMatch(assets['index.html'],/LOCAL ONLY|Local ML|local FastAPI/i);
+  const requests=[];
+  const fetch=async(url,options)=>{
+    requests.push([url,JSON.parse(options.body),options.mode,options.credentials,options.redirect]);
+    const data=call({url,body:options.body,headers:options.headers});
+    return {ok:true,json:async()=>data};
+  };
+  const {ui,edit,select,download,upload}=loadApp(fetch,webcrypto,
+    {protocol:'https:',hostname:'demo.example'},name=>assets[name]);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ui.modeBadge.textContent,'PUBLIC HTTPS');
+  assert.equal(ui.hostedNotice.hidden,false);
+  assert.match(ui.verifyNote.textContent,/hosted backend/);
+  assert.equal(ui.scenarioTarget.textContent,'the hosted backend');
+  assert.equal(ui.caseList.children.length,5);
+  assert.equal(ui.riskList.children.length,5);
+  ui.sample.click();
+  edit('entity','demo-entity');
+  edit('evidence','demo-reference');
+  edit('period','demo-period');
+  await upload(assets['sample-events.csv']);
+  await ui.export.click();
+  const report=download().blob;
+  ui.downloadReceipt.click();
+  await select('receiptFile',download().blob);
+  await select('reportFile',report);
+  assert.match(ui.receiptResult.textContent,/^Match/);
+  assert.equal(requests.length,2);
+  await ui.verify.click();
+  assert.match(ui.verifyNote.textContent,/results agree/);
+  ui.retries.value='2';
+  ui.fetch_outcome.value='allowed';
+  await ui.scenarioForm.submit({preventDefault(){}});
+  assert.equal(ui.inspectTitle.textContent,'scenario');
+  assert.deepEqual(requests.map(r=>r.slice(0,2)),[
+    ['/api/replay',{sla:60,repair:false}],
+    ['/api/triage',{repair:false,scenario:null}],
+    ['/api/audit',{total:100000,dependent:65000,grant:3,withdraw:5,grantN:20,withdrawN:20,
+      sla:60,requests:5,ontime:3,acked:4,p50:40,p95:75,withdrawals:5,blocked:3,allowed:1,
+      blockers:false,retention:null}],
+    ['/api/triage',{repair:false,scenario:{ack_seconds:null,notification_seconds:null,
+      retries:2,grant_steps:null,withdrawal_steps:null,fetch_outcome:'allowed'}}]
+  ]);
+  for(const request of requests)assert.deepEqual(request.slice(2),['same-origin','omit','error']);
 });

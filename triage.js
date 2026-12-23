@@ -137,7 +137,7 @@ function clearTriage(){
   selectedEvidence=null;
   attachEvidence(false);
   $('includeTriage').disabled=true;
-  $('attachLabel').textContent='Optional synthetic appendix available after local ML triage.';
+  $('attachLabel').textContent='Optional synthetic appendix available after ML triage.';
   $('triageResults').hidden=true;
 }
 
@@ -146,17 +146,19 @@ async function loadTriage(repair,scenario=null){
   const run=triageRun;
   repaired=repair;
   comparing=scenario!==null;
-  $('triageStatus').textContent='Scoring locally against the synthetic baseline…';
+  $('triageStatus').textContent=hostedApi
+    ? 'Scoring on the hosted backend… The first run after inactivity can take a minute.'
+    : 'Scoring against the synthetic baseline…';
   $('scenarioNote').textContent='';
   try{
-    const data=await postLocal('/api/triage',{repair,scenario});
+    const data=await postJson('/api/triage',{repair,scenario});
     if(run!==triageRun)return;
     showTriage(data,scenario?'scenario':'test-03');
     if(scenario)$('triage').scrollIntoView({behavior:'smooth'});
   }catch{
     if(run!==triageRun)return;
     clearTriage();
-    $('triageStatus').textContent='Triage unavailable. Check the local FastAPI server and retry. Your browser scorecard is unchanged.';
+    $('triageStatus').textContent='Triage unavailable. The server may be busy. Retry shortly. Your browser scorecard is unchanged.';
     $('scenarioNote').textContent='No new model result. Check the server and inputs.';
   }
 }
@@ -165,7 +167,7 @@ $('includeTriage').addEventListener('change',()=>attachEvidence($('includeTriage
 $('attachCase').addEventListener('change',()=>attachEvidence($('attachCase').checked));
 $('reset').addEventListener('click',()=>attachEvidence(false));
 $('sample').addEventListener('click',()=>attachEvidence(false));
-if(localApi){
+if(apiEnabled){
   $('loadCases').disabled=$('scenarioFields').disabled=$('evaluate').disabled=false;
   $('loadCases').addEventListener('click',()=>loadTriage(repaired));
   $('scenarioForm').addEventListener('input',()=>{
