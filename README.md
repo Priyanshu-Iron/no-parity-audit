@@ -25,7 +25,7 @@ Start the app
 
 Open http://127.0.0.1:8765 and select **ML triage**. The first request fits the local model. Keep the server on loopback. Only the dashboard, its scripts and stylesheet, the two CSV fixtures and the local API are served. No database, keys or external services are required.
 
-**Offline fallback** — Open `index.html` directly. No installation is needed for the four checks, CSV import, JSON export, print or fee scenario. Replay, ML triage and Python verification require FastAPI. If the API fails while the dashboard is open, the browser keeps its own results and shows an error. Restart the server and retry the action.
+**Offline fallback** — Open `index.html` directly. No installation is needed for the four checks, CSV import, JSON export, print or fee scenario. Browser receipts require Web Crypto. Replay, ML triage and **Check with Python** require FastAPI. If the API fails while the dashboard is open, the browser keeps its own results and shows an error. Restart the server and retry the action.
 
 ### Tests
 
@@ -36,13 +36,26 @@ node --test
 
 Node 18+ runs the browser calculations and in-memory dashboard tests. The contract test uses the project virtual environment to supply real FastAPI responses without opening a socket. Python checks the model, holdouts, malformed requests, static assets, replay and metric parity with JavaScript.
 
-## Demo walkthrough · 2 minutes 45 seconds
+## Demo walkthrough · Up to 3 minutes
 
 1. **0:00–0:25** · Load the illustrative audit and check with Python. The four independent results are 65%, 1.67×, 93% and 60%.
 2. **0:25–0:55** · In **Replay**, set the SLA to 75 and replay the original. Test-03 acknowledges on time but allows a later fetch. In **ML triage**, it leads the queue even below the model threshold.
 3. **0:55–1:30** · Inspect test-02. Compare its retries and withdrawal effort with the reference range despite a blocked fetch. Test-04 lacks evidence and remains unscored. Point out both kinds of held-out errors.
 4. **1:30–2:00** · Evaluate the prefilled scenario. Clear retries, select **Allowed** and evaluate again. The model abstains while the access rule still fires.
 5. **2:00–2:45** · Simulate repair in **Replay**. Blocks rise to 4/5. Inspect test-03’s original result and retest in triage. Check the optional appendix, return to the scorecard and export JSON or print to PDF. The audit still reports 3/5. A blocked fetch cannot verify deletion of earlier copies.
+6. **2:45–3:00 · Optional** · After exporting JSON, open **Integrity receipt**, download the receipt and select both files to show **Match**.
+
+## Local integrity receipts
+
+**Export JSON** hashes the exact UTF-8 download, including its `generatedAt` value and any appendix. **Download receipt** saves only the format, version, SHA-256 algorithm, lowercase hex digest and byte length. Save it before exporting again or resetting. To check an existing pair, select the original export (up to 5 MiB) and receipt (up to 4 KiB) in either order. Both stay in the browser. Even changing whitespace can cause a mismatch.
+
+Keep a trusted copy of the receipt separately. Anyone who replaces both files can make a new matching pair. A match checks integrity only and provides no signature, identity, proof of accuracy or evidence of when the report existed. The optional Python verifier uses only the standard library and exits with 0 for a match, 1 for a mismatch or 2 for invalid input.
+
+```sh
+.venv/bin/python -m no_parity.verify no-parity-audit.json no-parity-receipt.json
+```
+
+**Optional Irys anchor** — The [official Irys JavaScript SDK](https://github.com/Irys-xyz/js-sdk) and [Irys documentation](https://docs.irys.xyz) are references for a possible future wallet-signed integration. Anchoring only a synthetic report’s digest would let reviewers compare a local copy without publishing the report. Even a digest can link copies, and erasure cannot be assumed. Any such experiment would require explicit approval and synthetic commitments only. This app performs no upload and neither implements nor verifies on-chain anchoring.
 
 ## Replay a synthetic withdrawal
 

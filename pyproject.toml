@@ -25,6 +25,7 @@ packages = ["no_parity"]
 "index.html" = "no_parity/static/index.html"
 "audit.js" = "no_parity/static/audit.js"
 "app.js" = "no_parity/static/app.js"
+"receipts.js" = "no_parity/static/receipts.js"
 "replay.js" = "no_parity/static/replay.js"
 "triage.js" = "no_parity/static/triage.js"
 "styles.css" = "no_parity/static/styles.css"

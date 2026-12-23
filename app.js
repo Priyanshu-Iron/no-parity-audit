@@ -113,6 +113,7 @@ function sample(){
 
 function reset(){
   clearImport();
+  receipts.reset();
   for(const id of auditFields){
     if(id==='blockers')$(id).checked=false;
     else $(id).value='';
@@ -123,12 +124,19 @@ function reset(){
 function exportJson(){
   const report={...lastAudit,generatedAt:new Date().toISOString()};
   if(triageAppendix)report.syntheticTriage=triageAppendix;
-  const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+  const blob=downloadJson(report,'no-parity-audit.json');
+  return receipts.capture(blob);
+}
+
+function downloadJson(data,filename){
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
   const a=document.createElement('a');
   a.href=url;
-  a.download='no-parity-audit.json';
+  a.download=filename;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  return blob;
 }
 
 async function importCsv(e){

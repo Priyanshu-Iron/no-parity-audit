@@ -16,7 +16,7 @@ app = FastAPI(title="No-Parity Audit Lab", docs_url=None, redoc_url=None)
 PACKAGE = Path(__file__).resolve().parent
 PUBLIC = PACKAGE / "static" if (PACKAGE / "static").is_dir() else PACKAGE.parent
 ASSETS = {
-    "index.html", "audit.js", "app.js", "replay.js", "triage.js", "styles.css",
+    "index.html", "audit.js", "app.js", "receipts.js", "replay.js", "triage.js", "styles.css",
     "sample-events.csv", "sample-acknowledgements.csv",
 }
 

@@ -4,14 +4,15 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+const {webcrypto,createHash}=require('node:crypto');
 const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8');
 
 // Exercise the scripts linked by index.html in order, with in-memory controls and downloads.
-function loadApp(fetch){
+function loadApp(fetch,crypto){
   const html=read('index.html');
   const ui={};
   function control(){
-    return {value:'',style:{},validity:{},children:[],selectedOptions:[{textContent:''}],
+    return {value:'',files:[],style:{},validity:{},children:[],selectedOptions:[{textContent:''}],
       scrollIntoView(){},checkValidity(){return true;},click(){},
       setAttribute(key,value){this[key]=value;},
       append(...nodes){this.children.push(...nodes);},
@@ -26,11 +27,16 @@ function loadApp(fetch){
     ui[id]=control();
   }
   ui.replaySla.value='60';
-  let blob;
+  let blob,filename;
+  const offlineRequests=[];
   const context=vm.createContext({
-    document:{getElementById:id=>ui[id],createElement:control},
+    document:{getElementById:id=>ui[id],createElement(tag){
+      const node=control();
+      if(tag==='a')node.click=()=>{filename=node.download;};
+      return node;
+    }},
     location:fetch?{protocol:'http:',hostname:'127.0.0.1'}:{protocol:'file:'},
-    fetch,AbortController,clearTimeout,
+    fetch:fetch??((...args)=>offlineRequests.push(args)),crypto,AbortController,clearTimeout,
     Blob,URL:{createObjectURL(data){blob=data;return 'blob:test';}},setTimeout(){}
   });
   context.window=context;
@@ -38,7 +44,9 @@ function loadApp(fetch){
     vm.runInContext(read(src),context,{filename:src});
   }
   return {
-    ui,
+    ui,offlineRequests,
+    download:()=>({blob,filename}),
+    select(id,file){ui[id].files=[file];return ui[id].change();},
     edit(id,value){ui[id].value=value;ui[id].input();},
     upload(text){return ui.csv.change({target:{files:[{size:text.length,text:async()=>text}]}});},
     async report(){
@@ -142,6 +150,143 @@ test('offline scorecard has no triage appendix',async()=>{
 });
 
 const python=path.join(__dirname,'.venv','bin','python');
+const emptyObjectReceipt={
+  format:'no-parity-audit-receipt',version:1,algorithm:'SHA-256',byteLength:2,
+  digest:'44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'
+};
+const jsonBlob=data=>new Blob([JSON.stringify(data)]);
+
+test('receipt covers the original UTF-8 download including its timestamp, even after edits',async()=>{
+  const {ui,edit,download,offlineRequests}=loadApp(undefined,webcrypto);
+  assert.equal(ui.downloadReceipt.disabled,true);
+  ui.sample.click();
+  edit('entity','नमस्ते');
+  await ui.export.click();
+  const report=download().blob;
+  const bytes=Buffer.from(await report.arrayBuffer());
+  assert.ok(JSON.parse(bytes).generatedAt);
+  assert.ok(bytes.length>bytes.toString().length);
+  edit('entity','Changed');
+  assert.equal(ui.downloadReceipt.disabled,false);
+  ui.downloadReceipt.click();
+  assert.equal(download().filename,'no-parity-receipt.json');
+  const receipt=download().blob;
+  assert.deepEqual(JSON.parse(await receipt.text()),{
+    format:'no-parity-audit-receipt',version:1,algorithm:'SHA-256',
+    byteLength:bytes.length,digest:createHash('sha256').update(bytes).digest('hex')
+  });
+  ui.reset.click();
+  assert.equal(ui.downloadReceipt.disabled,true);
+  const fresh=loadApp(undefined,webcrypto);
+  await fresh.select('receiptFile',receipt);
+  await fresh.select('reportFile',report);
+  assert.match(fresh.ui.receiptResult.textContent,/^Match/);
+  assert.equal(offlineRequests.length+fresh.offlineRequests.length,0);
+});
+
+test('local verification checks known SHA-256, same-size tampering and exact length',async()=>{
+  const {ui,select}=loadApp(undefined,webcrypto);
+  const result=ui.receiptResult;
+  await select('reportFile',jsonBlob({}));
+  await select('receiptFile',jsonBlob(emptyObjectReceipt));
+  assert.match(result.textContent,/^Match/);
+  await select('reportFile',jsonBlob([]));
+  assert.match(result.textContent,/^Mismatch.*digest/);
+  await select('reportFile',new Blob(['{}\n']));
+  assert.match(result.textContent,/^Mismatch.*length/);
+  await select('reportFile',jsonBlob({}));
+  await select('receiptFile',jsonBlob({...emptyObjectReceipt,byteLength:3}));
+  assert.match(result.textContent,/^Mismatch.*length/);
+});
+
+test('invalid receipts, large files and read failures never leave a match',async()=>{
+  const {ui,select}=loadApp(undefined,webcrypto);
+  await select('reportFile',jsonBlob({}));
+  for(const patch of [{version:2},{format:'other'},{algorithm:'SHA-1'},{digest:'x'.repeat(64)},
+    {digest:[emptyObjectReceipt.digest]},{byteLength:'2'},{byteLength:1.5},{entity:'private'}]){
+    await select('receiptFile',jsonBlob({...emptyObjectReceipt,...patch}));
+    assert.match(ui.receiptResult.textContent,/receipt/i);
+    assert.doesNotMatch(ui.receiptResult.textContent,/private|match/i);
+  }
+  await select('receiptFile',new Blob(['{']));
+  assert.match(ui.receiptResult.textContent,/valid JSON/);
+  await select('receiptFile',{size:4097});
+  assert.match(ui.receiptResult.textContent,/4 KiB/);
+  await select('receiptFile',jsonBlob(emptyObjectReceipt));
+  await select('reportFile',{size:5*1024*1024+1});
+  assert.match(ui.receiptResult.textContent,/5 MiB/);
+  await select('reportFile',{size:2,arrayBuffer:async()=>{throw Error('private');}});
+  assert.match(ui.receiptResult.textContent,/Could not read/);
+});
+
+test('unavailable or failing Web Crypto preserves ordinary JSON export',async()=>{
+  for(const crypto of [undefined,{subtle:{digest:async()=>{throw Error();}}}]){
+    const {ui,download}=loadApp(undefined,crypto);
+    ui.sample.click();
+    await ui.export.click();
+    assert.equal(download().filename,'no-parity-audit.json');
+    assert.ok(JSON.parse(await download().blob.text()).results);
+    assert.equal(ui.downloadReceipt.disabled,true);
+    assert.match(ui.receiptNote.textContent,/JSON export still works/);
+    if(!crypto)assert.ok(ui.reportFile.disabled&&ui.receiptFile.disabled);
+  }
+});
+
+test('slower hashes cannot replace a newer receipt or verification result',async()=>{
+  let release;
+  const delay=new Promise(resolve=>{release=resolve;});
+  let first=true;
+  const {ui,edit,download,select}=loadApp(undefined,{subtle:{async digest(...args){
+    if(first){first=false;await delay;}
+    return webcrypto.subtle.digest(...args);
+  }}});
+  ui.sample.click();
+  const pending=ui.export.click();
+  edit('entity','Second');
+  await ui.export.click();
+  const report=download().blob;
+  await select('reportFile',jsonBlob({}));
+  const checking=select('receiptFile',{size:200,text:async()=>{
+    await delay;
+    return JSON.stringify(emptyObjectReceipt);
+  }});
+  await select('receiptFile',jsonBlob({}));
+  release();
+  await Promise.all([pending,checking]);
+  assert.match(ui.receiptResult.textContent,/Invalid receipt/);
+  ui.downloadReceipt.click();
+  await select('reportFile',report);
+  await select('receiptFile',download().blob);
+  assert.match(ui.receiptResult.textContent,/^Match/);
+});
+
+test('standard-library CLI verifies dashboard receipts and distinguishes errors from mismatches',{
+  skip:fs.existsSync(python)?false:'Requires project .venv'
+},async t=>{
+  const {ui,download}=loadApp(undefined,webcrypto);
+  ui.sample.click();
+  await ui.export.click();
+  const dir=fs.mkdtempSync(path.join(__dirname,'.receipt-test-'));
+  const report=path.join(dir,'audit.json'), receipt=path.join(dir,'receipt.json');
+  t.after(()=>{
+    for(const file of [report,receipt])if(fs.existsSync(file))fs.unlinkSync(file);
+    fs.rmdirSync(dir);
+  });
+  const check=()=>require('node:child_process').spawnSync(python,
+    ['-B','-m','no_parity.verify',report,receipt],{cwd:__dirname}).status;
+  const original=await download().blob.text();
+  fs.writeFileSync(report,original);
+  ui.downloadReceipt.click();
+  fs.writeFileSync(receipt,await download().blob.text());
+  assert.equal(check(),0);
+  fs.writeFileSync(report,original.replace('Illustrative','illustrative'));
+  assert.equal(check(),1);
+  fs.writeFileSync(report,original+'\n');
+  assert.equal(check(),1);
+  fs.writeFileSync(receipt,JSON.stringify({...emptyObjectReceipt,algorithm:'other'}));
+  assert.equal(check(),2);
+});
+
 test('actual local responses drive triage, repair and opt-in evidence', {
   skip:fs.existsSync(python)?false:'Requires project .venv'
 },async()=>{

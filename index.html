@@ -5,7 +5,7 @@
 <meta name="description" content="No-Parity Audit: inspect consent incentives, withdrawal effort, acknowledgement speed and revocation effectiveness.">
 <title>No-Parity Audit | Make the right to say no measurable.</title>
 <link rel="stylesheet" href="styles.css">
-<script defer src="audit.js"></script><script defer src="app.js"></script><script defer src="replay.js"></script><script defer src="triage.js"></script>
+<script defer src="audit.js"></script><script defer src="app.js"></script><script defer src="receipts.js"></script><script defer src="replay.js"></script><script defer src="triage.js"></script>
 </head>
 <body>
 <header class="nav"><a class="brand" href="#top"><span class="brandmark" aria-hidden="true">N<span>–</span></span><span>NO-PARITY <small>AUDIT LAB</small></span></a><nav aria-label="Navigation"><a href="#audit">Audit</a><a href="#replay">Replay</a><a href="#triage">ML triage</a><a href="#economics">Economics</a><a href="#methodology">Methodology</a></nav><span class="badge">● LOCAL ONLY</span></header>
@@ -17,6 +17,19 @@
 </section>
 <section class="section" id="audit">
 <div class="section-heading"><div><p class="eyebrow">01 / SCORECARD<span class="print-only"> · NO-PARITY AUDIT LAB</span></p><h2>Test a consent journey.</h2><p>Use synthetic or anonymous counts for one entity and reporting period. No live provider connection.</p></div><div class="tools"><button class="button secondary" id="reset">Reset</button><button class="button secondary" id="export" disabled>Export JSON ↓</button><button class="button secondary" id="print">Print / PDF</button></div></div>
+<details class="import">
+  <summary>Integrity receipt · Download or verify locally</summary>
+  <div class="verification">
+    <button class="button secondary" id="downloadReceipt" disabled>Download receipt ↓</button>
+    <span id="receiptNote" role="status"></span>
+  </div>
+  <p>Choose both files to check them in this tab. Nothing is uploaded. A match checks bytes only. It cannot establish who created the report, when it existed or whether it is accurate.</p>
+  <div class="formats">
+    <label>Exported JSON (up to 5 MiB)<input id="reportFile" type="file" accept=".json,application/json"></label>
+    <label>Receipt JSON (up to 4 KiB)<input id="receiptFile" type="file" accept=".json,application/json"></label>
+  </div>
+  <p id="receiptResult" role="status"></p>
+</details>
 <div class="context"><label>Entity or anonymised ID<input id="entity" placeholder="e.g. Demo provider A" maxlength="100"></label><label>Reporting period<input id="period" placeholder="e.g. December 2026" maxlength="60"></label><label>Evidence reference (optional)<input id="evidence" placeholder="e.g. audit log / contract reference" maxlength="150"></label></div>
 <p class="print-only" id="reportContext"></p>
 <div class="dashboard">

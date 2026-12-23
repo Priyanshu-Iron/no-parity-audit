@@ -14,6 +14,9 @@
 .import a{font-weight:700;color:var(--green)}
 .formats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 #csvNote{font-weight:700;margin-bottom:0}
+#receiptResult{margin-bottom:0;font-weight:700}
+#receiptResult.pass{color:var(--green)}
+#receiptResult.error{color:#a63333}
 .metric{scroll-margin-top:18px;min-width:0}
 .metric:target{border-color:var(--green)}
 .metric>p{margin-top:6px}

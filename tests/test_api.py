@@ -16,11 +16,12 @@ class ApiTests(unittest.TestCase):
         page = self.client.get("/").text
         self.assertIn("replay.js", page)
         self.assertIn("triage.js", page)
+        self.assertIn("receipts.js", page)
         root = Path(__file__).resolve().parents[1]
         project = tomllib.loads((root / "pyproject.toml").read_text())
         included = project["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
         self.assertEqual(included, {name: f"no_parity/static/{name}" for name in ASSETS})
-        for asset in ("index.html", "audit.js", "app.js", "replay.js", "triage.js", "styles.css",
+        for asset in ("index.html", "audit.js", "app.js", "receipts.js", "replay.js", "triage.js", "styles.css",
                       "sample-events.csv", "sample-acknowledgements.csv"):
             with self.subTest(asset=asset):
                 response = self.client.get("/" + asset)
