@@ -26,8 +26,9 @@ const v=withdraw/grant;return result(v<=1&&!blockers?'pass':'fail',v,blockers?'A
 }
 function speed(sla,requests,ontime,acked,p50,p95){
 const vals=[sla,requests,ontime,acked,p50,p95].map(num);[sla,requests,ontime,acked,p50,p95]=vals;
+if(sla!==null&&(!valid(sla)||sla===0))return error('Enter a positive SLA.');
 if([sla,requests,ontime,acked].some(x=>x===null))return none();
-if(![sla,requests,ontime,acked].every(valid)||![requests,ontime,acked].every(Number.isInteger)||ontime>acked||acked>requests||sla===0)return error('Use a positive SLA and consistent counts: on-time ≤ acknowledged ≤ total.');
+if(![requests,ontime,acked].every(x=>valid(x)&&Number.isInteger(x))||ontime>acked||acked>requests)return error('Use a positive SLA and consistent counts: on-time ≤ acknowledged ≤ total.');
 if((p50!==null&&!valid(p50))||(p95!==null&&!valid(p95))||(p50!==null&&p95!==null&&p95<p50)||(acked===0&&(p50!==null||p95!==null)))return error('Check acknowledgement latency values.');
 if(requests===0)return none('No withdrawal requests to assess.');
 const v=100*ontime/requests;return {...result(v>=95?'pass':'fail',v,`${requests-acked} unacknowledged; ${acked-ontime} acknowledged late.`),p50,p95,sla};
@@ -40,17 +41,99 @@ const low=Math.min(...selected),high=Math.max(...selected);
 return {fetches,feeLow:low,feeHigh:high,low:fetches*low,high:fetches*high,noFetch:0,period,tier};
 }
 function percentile(values,p){if(!values.length)return null;let a=[...values].sort((x,y)=>x-y);return a[Math.max(0,Math.ceil(p*a.length)-1)];}
-function parseLog(text,sla){
-sla=num(sla);if(sla===null||!valid(sla)||sla===0)throw new Error('Enter a positive SLA first.');
-const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);if(lines[0].trim().toLowerCase()!=='request_id,ack_seconds')throw new Error('CSV must start with request_id,ack_seconds.');
-if(lines.length<2||lines.length>100001)throw new Error('Provide 1–100,000 rows.');
-let seen=new Set(), lat=[];let ontime=0;
-for(const [i,line] of lines.slice(1).entries()){
-const row=line.split(',');if(row.length!==2||!row[0].trim())throw new Error('Malformed CSV row '+(i+2));
-const id=row[0].trim();if(seen.has(id))throw new Error('Duplicate request ID in row '+(i+2));seen.add(id);const x=row[1].trim();if(x==='')continue;
-const t=Number(x);if(!valid(t))throw new Error('Invalid acknowledgement seconds in row '+(i+2));lat.push(t);if(t<=sla)ontime++;
+// One observation per sampled withdrawal. Unresolved cases stay in the base.
+function revocation(withdrawals,blocked,allowed){
+  const counts=[withdrawals,blocked,allowed];
+  const isCount=x=>(typeof x==='number'||(typeof x==='string'&&/^\d+$/.test(x)))&&
+    Number.isSafeInteger(Number(x))&&Number(x)>=0;
+  if(counts.some(x=>!absent(x)&&!isCount(x)))
+    return error('Enter non-negative whole counts for all three fields.');
+  if(!absent(withdrawals)&&Number(blocked??0)+Number(allowed??0)>Number(withdrawals))
+    return error('Blocked plus allowed cannot exceed sampled withdrawals.');
+  if(counts.some(absent))return none('Enter the sample size and both confirmed counts. Use 0 when none were confirmed.');
+  [withdrawals,blocked,allowed]=counts.map(Number);
+  if(!withdrawals)return none('No sampled withdrawals to assess.');
+  const unknown=withdrawals-blocked-allowed;
+  const note=allowed?'Future access succeeded after withdrawal. Review each allowed fetch.':
+    unknown?'Some withdrawals lack a conclusive fetch result.':'Every sampled withdrawal has a confirmed block.';
+  return {...result(blocked===withdrawals?'pass':'fail',100*blocked/withdrawals,note),
+    withdrawals,blocked,allowed,unknown};
 }
-return {requests:seen.size,acked:lat.length,ontime,p50:percentile(lat,.5),p95:percentile(lat,.95)};
+
+function retentionDisclosure(answer){
+  if(answer==='yes')return {state:'explained',note:'The user was told what happens to previously shared data.'};
+  if(answer==='no')return {state:'unexplained',note:'The user received no explanation of prior data retention.'};
+  return {state:'unknown',note:'There is no evidence of what the user was told about retention.'};
 }
-return {rates,revenue,effort,speed,scenario,percentile,parseLog};
+
+const eventsHeader='request_id,withdrawn_at,acknowledged_at,fetch_at,fetch_outcome';
+function timestamp(value,field,row){
+  // Round-trip to reject normalised dates such as 31 February.
+  if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)){
+    const ms=Date.parse(value);
+    const canonical=value.includes('.')?value:value.replace('Z','.000Z');
+    if(Number.isFinite(ms)&&new Date(ms).toISOString()===canonical)return ms;
+  }
+  throw new Error('Invalid UTC '+field+' in row '+row);
+}
+
+function readLog(text){
+  const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+  const header=lines[0].trim().toLowerCase();
+  const events=header===eventsHeader;
+  if(!events&&header!=='request_id,ack_seconds')throw new Error('Use the header from one of the two sample CSVs.');
+  if(lines.length<2||lines.length>100001)throw new Error('Provide 1–100,000 rows.');
+  const seen=new Set(),latencies=[];
+  let blocked=0,allowed=0;
+  for(let i=1;i<lines.length;i++){
+    const row=i+1;
+    const fields=lines[i].split(',').map(s=>s.trim());
+    if(fields.length!==(events?5:2)||!fields[0])throw new Error('Malformed CSV row '+row);
+    const [id,start,ack,fetchAt,outcome]=fields;
+    if(seen.has(id))throw new Error('Duplicate request ID in row '+row);
+    seen.add(id);
+    if(!events){
+      if(start==='')continue;
+      if(!valid(Number(start)))throw new Error('Invalid acknowledgement seconds in row '+row);
+      latencies.push(Number(start));
+      continue;
+    }
+    const withdrawn=timestamp(start,'withdrawn_at',row);
+    if(ack){
+      const seconds=(timestamp(ack,'acknowledged_at',row)-withdrawn)/1000;
+      if(seconds<0)throw new Error('Acknowledgement before withdrawal in row '+row);
+      latencies.push(seconds);
+    }
+    if(fetchAt&&timestamp(fetchAt,'fetch_at',row)<=withdrawn)
+      throw new Error('Fetch must be after withdrawal in row '+row);
+    if(!['','blocked','allowed','unknown'].includes(outcome))
+      throw new Error('Invalid fetch outcome in row '+row);
+    if(outcome==='blocked'||outcome==='allowed'){
+      if(!fetchAt)throw new Error('Confirmed outcome requires a fetch timestamp in row '+row);
+      if(outcome==='blocked')blocked++;
+      else allowed++;
+    }
+  }
+  // Retain only durations and aggregate counts so the SLA can be changed locally.
+  const log={requests:seen.size,latencies};
+  if(events)log.revocation=revocation(seen.size,blocked,allowed);
+  return log;
+}
+
+function countOnTime(latencies,sla){
+  sla=num(sla);
+  return valid(sla)&&sla>0?latencies.filter(x=>x<=sla).length:null;
+}
+function summariseLog(log,sla){
+  const {requests,latencies,revocation}=log;
+  const ontime=countOnTime(latencies,sla);
+  // A missing SLA leaves speed unassessed but does not prevent checking future access.
+  if(ontime===null&&!(revocation&&absent(sla)))throw new Error('Enter a positive SLA first.');
+  const summary={requests,acked:latencies.length,ontime,
+    p50:percentile(latencies,.5),p95:percentile(latencies,.95)};
+  if(revocation)summary.revocation=revocation;
+  return summary;
+}
+function parseLog(text,sla){return summariseLog(readLog(text),sla);}
+return {rates,revenue,effort,speed,revocation,retentionDisclosure,scenario,percentile,readLog,countOnTime,summariseLog,parseLog};
 });
