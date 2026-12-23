@@ -1,16 +1,56 @@
 # No-Parity Audit Lab
 
-**Make the right to say no measurable.** A working, dependency-free, privacy-first prototype for IRYS Challenge 02, developed as a practical extension of *The Unpaid No* research.
+**Make the right to say no measurable.** A local FastAPI demo for IRYS Challenge 02, developed as a practical extension of *The Unpaid No* research. Replay a synthetic withdrawal, compare the browser and Python calculators, or use the scorecard entirely offline.
 
 ## Run locally
 
-Open `index.html` in Chrome (or use VS Code Live Server). No build, package install, API key or backend needed. For a local HTTP server from this folder:
+From the repository root, use Python 3.13 and a project-local virtual environment. Installation requires the packages in [pyproject.toml](pyproject.toml). The test extra includes HTTPX for FastAPI's in-process test client.
 
 ```sh
-python3 -m http.server 8765 --bind 127.0.0.1
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -e '.[test]'
+.venv/bin/python -m uvicorn no_parity.api:app --host 127.0.0.1 --port 8765 --no-access-log
 ```
 
-Visit http://127.0.0.1:8765. Run `node --test` (Node 18+) for the calculation tests and an in-memory check of the scripts loaded by `index.html`.
+Open http://127.0.0.1:8765 and select **Replay**. Keep the server on loopback. Only the dashboard, its scripts and stylesheet, the two CSV fixtures and the local API are served. No database, keys or external services are required.
+
+**Offline fallback** — Open `index.html` directly. No installation is needed for the four checks, CSV import, JSON export, print or fee scenario. Replay and Python verification require FastAPI. If the API fails while the dashboard is open, the browser keeps its own results and shows an error. Restart the server and retry the action.
+
+### Tests
+
+```sh
+node --test
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+Node 18+ runs the browser calculation and in-memory dashboard tests. The Python suite includes API tests, replay timing and a direct comparison with `audit.js` when Node is available. Without third-party packages, run the Python core checks separately.
+
+```sh
+python3.13 -m compileall -q no_parity tests
+python3.13 -m unittest tests.test_metrics tests.test_replay -v
+```
+
+## Replay a synthetic withdrawal
+
+The replay reads [five synthetic cases](sample-events.csv) fresh for every run. It treats `withdrawn_at` as the request time, adds simulated confirmation at +2 seconds and business notification at +3 seconds, then shows recorded acknowledgement and follow-up times in UTC. Acknowledgement latency starts at the request. All five cases stay in both denominators.
+
+1. Select **test-03**. The request at 11:00:00 was acknowledged at 11:01:15, yet access succeeded at 11:02:00. Set the replay SLA to 75 seconds and choose **Replay original**. That acknowledgement is now on time. The fetch is still allowed.
+2. Select **test-04** to see a missing acknowledgement and an inconclusive fetch. Unknown outcomes earn no credit for blocking.
+3. Choose **Simulate repair & replay**. The model replaces the allowed observation with one fresh blocked test a minute later. Confirmed blocks rise from 3/5 to 4/5. The unknown case, acknowledgement evidence and sample size stay unchanged. **Replay original** restores the original timeline.
+4. Read the separate example retention notice. Its explanation of previously shared copies is independent of future access and cannot verify deletion.
+
+Replay uses its own SLA and leaves the scorecard and exports untouched. No real consent, customer, provider, fetch, deletion or remediation is involved.
+
+### Local JSON API
+
+Send JSON objects with `Content-Type: application/json`. The schema is at `/openapi.json`. The interactive documentation pages are disabled to avoid loading external assets.
+
+| Endpoint | Request | Response |
+| --- | --- | --- |
+| `POST /api/replay` | `{}` defaults to a 60-second SLA and the original sample. Try `{"sla":75,"repair":true}`. | UTC journeys, acknowledgement counts, speed, revocation, example retention notice and disclosure assessment |
+| `POST /api/audit` | Optional numeric scorecard fields, boolean `blockers` and `retention` (`yes`, `no`, `unknown` or null). Try `{"withdrawals":5,"blocked":3,"allowed":1}`. | Four entries in `results` and a separate `retentionDisclosure`, matching the browser's result format |
+
+Omitted or null measurements represent missing evidence. Supply finite non-negative JSON numbers, whole counts up to 2⁵³−1 and a positive SLA when specified. Invalid types, bounds and unexpected keys return HTTP 422. Inconsistent combinations such as blocked plus allowed exceeding withdrawals return a metric-level `error` so the other checks remain usable.
 
 ## Four independent checks
 
@@ -46,17 +86,19 @@ The SLA boundary is inclusive. Median and p95 use nearest rank over acknowledged
 
 ## Privacy and limits
 
-Use only synthetic or anonymous evidence. Never enter personal details, bank statements or private references. All calculations run locally. There are no app network calls, analytics, browser storage or live provider integrations. The app reads supplied outcomes and cannot independently verify their cause or perform a fetch. JSON includes audit context, aggregate inputs, results, benchmarks and the separate disclosure assessment. Raw rows and IDs are excluded. Print preview includes the AA scenario and sources. Disable browser headers and footers before sharing a PDF if they show a local file path.
+Use only synthetic or anonymous evidence. Never enter personal details, bank statements or private references. CSV parsing and live edits run in the browser. **Check with Python** sends only the aggregate measurements, blocker flag and disclosure choice to the same loopback origin. CSV contents, IDs, entity, reporting period and evidence reference stay in the tab unless you explicitly export or print. Replay sends only its SLA and repair flag. Neither endpoint stores submissions. The app uses no browser storage, analytics or third-party API calls. Source links open external sites only when selected.
+
+The app reads supplied outcomes and cannot independently verify their cause or perform a provider fetch. JSON includes audit context, aggregate inputs, results, benchmarks and the separate disclosure assessment. Raw rows and IDs are excluded. Print preview includes the AA scenario and sources. Disable browser headers and footers before sharing a PDF if they show a local file path.
 
 All metrics are proposed research benchmarks, not statutory requirements, legal advice, or certification. The ₹30–38 scenario assumes 11.3 successful seven-month fetches at the AA utility fee; it is not an observed average, profit, or actual DPDP Consent Manager pricing. AAs and DPDP Consent Managers are separate regimes.
 
 ## Demo walkthrough (under 3 minutes)
 
-1. Open `index.html` and click **Load illustrative audit**. Point out the 65%, 1.67× and 93% results and their proposed targets.
+1. Open the local dashboard and click **Load illustrative audit**, then **Check with Python**. Point out the 65%, 1.67× and 93% results and their proposed targets.
 2. Select **04 · Revocation**. Show why three confirmed blocks, one allowed fetch and one unknown give **3/5 = 60%**. Change allowed to 0 and blocked to 5. The access target is met while the notice still lacks a retention explanation.
 3. Import [sample-events.csv](sample-events.csv) with the 60-second SLA. Acknowledgement is now 3/5 on time, including one case exactly at 60 seconds. Revocation returns to 3/5 for a different reason. Disclosure returns to Unknown. Import [sample-acknowledgements.csv](sample-acknowledgements.csv) to change only acknowledgement to 7/10.
 4. Compare seven-month and one-month AA fee scenarios and volume tiers. Explain the hypothetical fetch count and the separate regulatory regimes.
-5. Export JSON or open **Print / PDF**. Show the denominator, unknown evidence, retention caveat and source links. Use **Reset** to clear the audit.
+5. Export JSON or open **Print / PDF**. Show the denominator, unknown evidence, retention caveat and source links. Use **Reset** to clear the audit. Select **Replay** to inspect the independent synthetic cases.
 
 ## Evidence
 
@@ -68,4 +110,4 @@ All metrics are proposed research benchmarks, not statutory requirements, legal 
 
 ## Project status
 
-Working open-source prototype, released under the [MIT License](LICENSE). Data is illustrative, not a provider audit. Demo recording and live deployment are planned.
+Working open-source prototype, released under the [MIT License](LICENSE). Data is illustrative, not a provider audit.

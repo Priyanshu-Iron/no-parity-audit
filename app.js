@@ -1,6 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const A=window.NoParity;
+const localApi=['http:','https:'].includes(window.location?.protocol)
+  && ['localhost','127.0.0.1','[::1]'].includes(window.location.hostname);
 const labels={none:'Not assessed',pass:'Meets target',fail:'Misses target',error:'Check inputs'};
 const speedFields=['requests','ontime','acked','p50','p95'];
 const accessFields=['withdrawals','blocked','allowed'];
@@ -62,6 +64,10 @@ function updateAudit(){
   $('summary').textContent=(pass+fail)+' of '+metrics.length+' metrics assessed · '+pass+(pass===1?' meets':' meet')+' target · '+fail+(fail===1?' needs':' need')+' review';
   $('summaryDetail').textContent=err?'Correct inconsistent inputs before exporting.':'Each check stands on its own. Missing evidence is not a pass.';
   $('export').disabled=$('print').disabled=pass+fail===0||err>0;
+  $('verify').disabled=!localApi||$('export').disabled;
+  $('verifyNote').textContent=localApi
+    ? 'Optional local check sends only aggregate inputs and the retention choice to Python.'
+    : 'Offline calculator · Python checks and replay require the local FastAPI server.';
   lastAudit={
     version:'1.1',entity:n('entity'),period:n('period'),evidenceReference:n('evidence'),
     proposedBenchmarks:{

@@ -22,7 +22,9 @@ grant=num(grant);withdraw=num(withdraw);grantN=num(grantN);withdrawN=num(withdra
 if([grant,withdraw,grantN,withdrawN].some(x=>x===null))return none();
 if(![grant,withdraw,grantN,withdrawN].every(valid)||!Number.isInteger(grantN)||!Number.isInteger(withdrawN))return error('Enter valid non-negative steps and whole-number sample sizes.');
 if(!grant||!grantN||!withdrawN)return none('A matched sample and non-zero grant step count are needed.');
-const v=withdraw/grant;return result(v<=1&&!blockers?'pass':'fail',v,blockers?'Additional mandatory blockers were reported.':v<=1?'Withdrawal requires no more median steps than granting.':'Withdrawal requires more median steps than granting.');
+const v=withdraw/grant;
+if(!Number.isFinite(v))return error('Withdrawal effort exceeds the numeric range.');
+return result(v<=1&&!blockers?'pass':'fail',v,blockers?'Additional mandatory blockers were reported.':v<=1?'Withdrawal requires no more median steps than granting.':'Withdrawal requires more median steps than granting.');
 }
 function speed(sla,requests,ontime,acked,p50,p95){
 const vals=[sla,requests,ontime,acked,p50,p95].map(num);[sla,requests,ontime,acked,p50,p95]=vals;

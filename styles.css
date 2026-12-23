@@ -79,3 +79,31 @@
   #economics{break-before:page}.sim,.methodology{display:block}
   .methodology{margin-top:20px}.source-list a{padding:5px;font-size:11px}
 }
+
+/* Local API comparison and synthetic replay */
+.verification{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:14px}
+.verification .button{padding:8px 12px;font-size:13px}
+#replay .tools{align-items:end}
+#replayStatus{font-size:14px;font-weight:600;margin:20px 0}
+.replay-summary,.replay-panel{display:grid;gap:16px}
+.replay-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+.replay-summary>div,.notice{background:#e9f5ef;border:1px solid #c6e0d4;border-radius:12px;padding:16px;font-size:13px}
+.replay-summary strong{display:block;font-size:28px;letter-spacing:-.04em}
+.replay-summary span,.notice{color:var(--muted)}
+.replay-panel{grid-template-columns:minmax(220px,1fr) 2fr;gap:32px;background:white;border:1px solid var(--line);border-radius:12px;padding:20px;margin:16px 0}
+.replay-panel h3{font-size:16px;margin:0 0 12px}
+#caseList{display:grid;gap:6px}
+#caseList button{display:flex;align-items:center;justify-content:space-between;background:white;border-radius:8px;border:1px solid var(--line);padding:9px 12px;font-size:14px;color:var(--ink)}
+#caseList button[aria-pressed=true],#caseList button:hover{border-color:var(--green);background:var(--wash);font-weight:700}
+#timeline{padding:0;margin:0;list-style:none;font-size:14px}
+#timeline li{display:flex;gap:16px;border-bottom:1px solid var(--line);padding:9px 0}
+#timeline li:last-child,.notice b{font-weight:700;color:var(--ink)}
+#timeline li span{font-variant-numeric:tabular-nums;color:var(--muted);min-width:72px}
+#caseNote{font-size:14px;margin:12px 0 0}
+.notice p{margin:6px 0;color:var(--ink);font-size:15px}
+@media(max-width:740px){
+  .nav nav{gap:12px;flex-wrap:wrap}
+  .replay-panel,.replay-summary{grid-template-columns:minmax(0,1fr);gap:12px}
+  .replay-panel{padding:14px}
+}
+@media print{#replay,.verification{display:none}}

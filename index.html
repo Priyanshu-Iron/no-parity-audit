@@ -5,10 +5,10 @@
 <meta name="description" content="No-Parity Audit: inspect consent incentives, withdrawal effort, acknowledgement speed and revocation effectiveness.">
 <title>No-Parity Audit | Make the right to say no measurable.</title>
 <link rel="stylesheet" href="styles.css">
-<script defer src="audit.js"></script><script defer src="app.js"></script>
+<script defer src="audit.js"></script><script defer src="app.js"></script><script defer src="replay.js"></script>
 </head>
 <body>
-<header class="nav"><a class="brand" href="#top"><span class="brandmark" aria-hidden="true">N<span>–</span></span><span>NO-PARITY <small>AUDIT LAB</small></span></a><nav aria-label="Navigation"><a href="#audit">Audit</a><a href="#economics">Economics</a><a href="#methodology">Methodology</a></nav><span class="badge">● LOCAL ONLY</span></header>
+<header class="nav"><a class="brand" href="#top"><span class="brandmark" aria-hidden="true">N<span>–</span></span><span>NO-PARITY <small>AUDIT LAB</small></span></a><nav aria-label="Navigation"><a href="#audit">Audit</a><a href="#replay">Replay</a><a href="#economics">Economics</a><a href="#methodology">Methodology</a></nav><span class="badge">● LOCAL ONLY</span></header>
 <main id="top">
 <section class="hero">
 <div><p class="eyebrow">THE UNPAID NO / CHALLENGE 02</p><h1>Make saying <em>no</em><br>as fair as saying yes.</h1><p class="lead">Examine consent revenue, the effort to withdraw, how quickly withdrawal is acknowledged and whether it stops future access.</p><div class="hero-actions"><a href="#audit" class="button primary">Start an audit <span aria-hidden="true">↗</span></a><button class="button secondary" id="sample">Load illustrative audit</button></div><p class="disclaimer">No personal data required. Results are proposed research benchmarks, not findings of legal non-compliance.</p></div>
@@ -27,6 +27,10 @@
     <a href="#revocation"><span>04 · Revocation</span><strong id="accessBrief">—</strong></a>
   </nav>
   <p id="retentionBrief"></p>
+  <div class="verification">
+    <button class="button secondary" id="verify" disabled>Check with Python</button>
+    <p id="verifyNote" role="status"></p>
+  </div>
 </div>
 <details class="import" id="import">
   <summary>Import a local CSV for acknowledgement or paired events</summary>
@@ -79,13 +83,54 @@
 </article>
 </div>
 </section>
+<section class="section" id="replay" aria-labelledby="replayTitle">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">02 / SYNTHETIC REPLAY</p>
+      <h2 id="replayTitle">What happened after withdrawal?</h2>
+      <p>Follow five synthetic consents from request to a later fetch. Each test uses the same consent as its withdrawal. This demo leaves your scorecard unchanged.</p>
+    </div>
+    <span class="badge dark">LOCAL SIMULATION</span>
+  </div>
+  <div class="tools">
+    <label>Acknowledgement SLA (seconds)
+      <input id="replaySla" type="number" min="0" step="any" required value="60">
+    </label>
+    <button class="button secondary" id="runReplay" disabled>Replay original</button>
+    <button class="button primary" id="repair" disabled>Simulate repair &amp; replay</button>
+  </div>
+  <p id="replayStatus" role="status"></p>
+  <div id="replayData" hidden>
+    <div class="replay-summary">
+      <div><b>Acknowledged within SLA</b><strong id="replaySpeed"></strong><span id="replayTiming"></span></div>
+      <div><b>Confirmed blocked</b><strong id="replayAccess"></strong><span id="replayCounts"></span></div>
+    </div>
+    <div class="replay-panel">
+      <div class="cases">
+        <h3>Choose a withdrawal</h3>
+        <div id="caseList"></div>
+      </div>
+      <div>
+        <h3 id="caseTitle"></h3>
+        <ol id="timeline"></ol>
+        <p id="caseNote"></p>
+      </div>
+    </div>
+    <div class="notice">
+      <b>Separate retention notice shown to the user</b>
+      <p id="replayNotice"></p>
+      <span id="noticeAssessment"></span> Neither the notice nor a blocked fetch proves deletion.
+    </div>
+  </div>
+  <p class="disclaimer">Proposed research targets only. No provider is contacted and no data is fetched or deleted. The repair simulates a new denial for the allowed case. Missing evidence stays unknown.</p>
+</section>
 <section class="section" id="economics">
-<div class="section-heading"><div><p class="eyebrow">02 / INCENTIVE SIMULATOR</p><h2>What could one yes be worth?</h2><p>Explore the published Account Aggregator utility fee under hypothetical pricing scenarios.</p></div><span class="badge dark">SCENARIO, NOT OBSERVED REVENUE</span></div>
+<div class="section-heading"><div><p class="eyebrow">03 / INCENTIVE SIMULATOR</p><h2>What could one yes be worth?</h2><p>Explore the published Account Aggregator utility fee under hypothetical pricing scenarios.</p></div><span class="badge dark">SCENARIO, NOT OBSERVED REVENUE</span></div>
 <div class="sim"><div class="sim-input"><label>Successful billable fetches per fulfilled consent<input id="fetches" type="number" min="0" max="100000" step="any" value="11.3"></label><label>Data period<select id="periodFee"><option value="day">1 day / summary</option><option value="short">2–5 days</option><option value="week">1 week</option><option value="month">1 month</option><option value="four">4 months</option><option value="seven" selected>7 months</option><option value="thirteen">13 months</option></select></label><label>Monthly FIU volume tier<select id="tier"><option value="range" selected>All tiers (range)</option><option value="0">Tier 1 ≥10 million</option><option value="1">Tier 2 5–10 million</option><option value="2">Tier 3 1–5 million</option><option value="3">Tier 4 &lt;1 million</option></select></label><button id="baseline" class="button secondary">Reset to research scenario</button></div><div class="sim-output"><span class="section-label">AA UTILITY REVENUE (EXCLUDING TAX)</span><div class="comparison"><div><p>Consent → successful fetches</p><strong id="yesMoney">₹30.28–₹37.86</strong><div class="bar yesbar"></div></div><div><p>Refusal → no successful fetch</p><strong>₹0.00</strong><div class="bar nobar"></div></div></div><p id="feeCaption" class="note"></p></div></div>
 <p class="disclaimer">This is not DPDP pricing, profit, or the observed average value of a consent. Account Aggregators and DPDP Consent Managers are separate regimes. The historical 7B/620M ratio is only a scenario input; actual billable fetches, data type, volume and commercial terms vary.</p>
 </section>
-<section class="section methodology" id="methodology"><div><p class="eyebrow">03 / TRACEABILITY</p><h2>Evidence, not assumptions.</h2><p>The four thresholds are proposed audit benchmarks. They are not statutory requirements or proof that any provider violates a rule. Verify independently and disclose sample sizes, exclusions and missing records.</p>
+<section class="section methodology" id="methodology"><div><p class="eyebrow">04 / TRACEABILITY</p><h2>Evidence, not assumptions.</h2><p>The four thresholds are proposed audit benchmarks. They are not statutory requirements or proof that any provider violates a rule. Verify independently and disclose sample sizes, exclusions and missing records.</p>
 <p>For revocation, pair each withdrawal with one planned later fetch for the same consent. Only a denial tied to withdrawal counts toward the 100% target. Allowed fetches show access continued. Timeouts, unrelated errors and missing tests count as unknown.</p>
 <p>Check the user-facing notice separately for an explanation of what happens to data already shared. Neither a notice nor a blocked fetch verifies deletion.</p></div><div class="source-list"><a href="https://sahamati.org.in/schedule-of-fees/" target="_blank" rel="noopener noreferrer"><b>01</b> Sahamati — Schedule of Fees ↗</a><a href="https://sahamati.org.in/frequently-asked-questions-on-the-economic-model/" target="_blank" rel="noopener noreferrer"><b>02</b> Sahamati — Economic Model FAQ ↗</a><a href="https://sahamati.org.in/media-article/account-aggregator-ecosystem-moves-towards-a-sustainable-economic-model-from-december-01-2026/" target="_blank" rel="noopener noreferrer"><b>03</b> Sahamati — network totals, 1 Dec 2026 ↗</a><a href="https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf" target="_blank" rel="noopener noreferrer"><b>04</b> DPDP Rules 2025, First Schedule ↗</a></div></section>
-</main><footer><span>No-Parity Audit Lab · The Unpaid No</span><span>All calculations happen in your browser. No analytics or external API.</span></footer>
+</main><footer><span>No-Parity Audit Lab · The Unpaid No</span><span>CSV files stay in this tab. No analytics or external API calls.</span></footer>
 </body></html>
