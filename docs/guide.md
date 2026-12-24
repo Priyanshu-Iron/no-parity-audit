@@ -2,7 +2,7 @@
 
 [Dashboard and quick start](../README.md) · [Checks](#four-independent-checks) · [CSV](#local-csv-evidence) · [Blackboard](#synthetic-evidence-for-blackboard) · [API](#json-api) · [Privacy](#privacy-and-limits) · [Sources](#evidence-and-assumptions)
 
-Run all commands from the repository root. Use synthetic, non-sensitive examples only. The Render configuration is prepared for a future deployment. There is no live demo yet.
+Run all commands from the repository root. Use synthetic, non-sensitive examples only. The public demo is available at [no-parity-audit.onrender.com](https://no-parity-audit.onrender.com/).
 
 ## Run locally
 
@@ -35,7 +35,7 @@ Keep the server on loopback. Only the dashboard, its scripts and stylesheet, the
 
 ## Render Free demo
 
-Use [render.yaml](../render.yaml) as a [Blueprint](https://render.com/docs/blueprint-spec) from the repository root. When ready to publish, select the branch containing these changes in Render, review the single Free Python web service and its plan before applying, then open its HTTPS URL. No secrets, database, disk or external API accounts are needed. The service is public and unauthenticated.
+The [live demo](https://no-parity-audit.onrender.com/) is hosted as a Free Python web service from the main branch. Auto-deploy is configured to run after CI checks pass. To reproduce the deployment, use [render.yaml](../render.yaml) as a [Blueprint](https://render.com/docs/blueprint-spec) or create a single Free Python web service using the same settings. No secrets, database, disk or external API accounts are needed. The service is public and unauthenticated.
 
 - The Blueprint [pins Python](https://render.com/docs/python-version) to 3.13.18. Render [provides uv](https://render.com/docs/uv-version) because the root contains `uv.lock`. The Blueprint sets `UV_VERSION=0.13.7`. Keep [pyproject.toml](../pyproject.toml) and [uv.lock](../uv.lock) together at the service root. The build runs `uv sync --frozen --no-dev --no-install-project`. Uvicorn imports the app from the checkout via `uv run --no-sync` so startup needs no dependency resolution. It binds to `0.0.0.0:$PORT` behind [Render HTTPS](https://render.com/docs/web-services).
 - [Free compute](https://render.com/docs/compute-plans) has 512 MB RAM and 0.1 CPU. Use one worker, a concurrency limit of 24 and one thread per numerical library. The first triage loads the scientific libraries and fits one cached synthetic forest. Health, scorecard and replay do not require that fit. Overlapping triage returns 503 with `Retry-After`. Wait briefly and use **Load seed cases** or evaluate again. These limits suit a small demo and provide no per-client quota.

@@ -6,7 +6,9 @@
 
 Built for [Irys Legal AI (Iqidis)](https://irys.ai/) Challenge 02 as an extension of [The Unpaid No](https://www.linkedin.com/feed/update/urn:li:activity:7541144132631642112/). The hosted Irys API is waitlisted. The dashboard works independently. The optional [Blackboard walkthrough](docs/guide.md#synthetic-evidence-for-blackboard) uses a reproducible [synthetic evidence document](docs/synthetic-evidence.md).
 
-[Technical guide](docs/guide.md) · [Render Free setup](docs/guide.md#render-free-demo) · [CI](.github/workflows/ci.yml) · [MIT](LICENSE)
+[**Launch live demo ↗**](https://no-parity-audit.onrender.com/) · [Technical guide](docs/guide.md) · [Render Free setup](docs/guide.md#render-free-demo) · [CI](https://github.com/Priyanshu-Iron/no-parity-audit/actions/workflows/ci.yml) · [MIT](LICENSE)
+
+The hosted demo runs on Render Free. It may take a minute to wake after inactivity. Use the bundled synthetic data and choose **Try sample audit** to begin.
 
 > Use **synthetic, non-sensitive data only**, including CSVs and free text. No provider is contacted. These proposed research benchmarks cannot certify compliance or verify deletion.
 
