@@ -51,10 +51,10 @@ node --test
 
 Node 18+ runs the browser calculations and in-memory dashboard tests. The local and simulated HTTPS dashboard tests use the project virtual environment for real FastAPI responses without a listening socket. Python checks the model, holdouts, malformed requests, static assets, replay and metric parity with JavaScript.
 
-[GitHub Actions](../.github/workflows/ci.yml) runs both suites on push and pull request with read-only repository contents access. It then switches to the Render runtime dependencies for the browser checks. To run those checks locally, leave the server running, use a second shell with Chrome installed and run these commands from the project root.
+[GitHub Actions](../.github/workflows/ci.yml) runs both suites on push and pull request with read-only repository contents access. It then switches to the Render runtime dependencies for the browser checks. To run those checks locally, leave the server running, use a second shell with Chrome and Node 20+ installed and run these commands from the project root.
 
 ```sh
-npm install --ignore-scripts --no-save --no-package-lock playwright-core@1.62.1
+npm ci --prefix tests --ignore-scripts --no-audit --no-fund
 node tests/browser.cjs http://127.0.0.1:8765/
 ```
 

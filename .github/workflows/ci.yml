@@ -28,13 +28,25 @@ jobs:
           python -m pip install --no-deps uv==0.13.7
           uv sync --locked --python 3.13 --extra test --no-install-project
           uv pip check
+      - name: Audit known dependency vulnerabilities
+        run: |
+          uv export --locked --extra test --no-emit-project --no-hashes -o "$RUNNER_TEMP/no-parity-audit-requirements.txt"
+          uvx pip-audit@2.10.1 --no-deps --disable-pip -r "$RUNNER_TEMP/no-parity-audit-requirements.txt"
+          npm audit --prefix tests --audit-level=moderate
+      - name: Lint and check formatting
+        run: |
+          python -m pip install --no-deps ruff==0.17.8
+          ruff check --select E9,F no_parity tests
+          ruff format --check --line-length 100 no_parity/http_policy.py tests/test_http_policy.py
+          for file in *.js tests/*.cjs; do node --check "$file"; done
+          git diff --check "$(git hash-object -t tree /dev/null)" HEAD -- '*.js' '*.cjs' '*.css' '*.html' '*.py'
       - name: Node tests including FastAPI contracts
         run: node --test
       - name: Python tests including JavaScript parity
         run: .venv/bin/python -B -m unittest discover -s tests
       - name: Chrome navigation and print on the runtime dependencies
         run: |
-          npm install --ignore-scripts --no-save --no-package-lock playwright-core@1.62.1
+          npm ci --prefix tests --ignore-scripts --no-audit --no-fund
           uv sync --frozen --no-dev --no-install-project
           uv run --no-sync python -m uvicorn no_parity.api:app --host 127.0.0.1 --port 8765 --no-access-log &
           server=$!

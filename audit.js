@@ -93,18 +93,21 @@ function timestamp(value,field,row){
   throw new Error('Invalid UTC '+field+' in row '+row);
 }
 
+const maxLogRows=100000;
 function readLog(text){
-  const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+  // Keep one extra row or field to detect overflow without splitting the entire file.
+  const lines=text.replace(/^\uFEFF/,'').trim().split(/\r?\n/,maxLogRows+2);
   const header=lines[0].trim().toLowerCase();
   const events=header===eventsHeader;
   if(!events&&header!=='request_id,ack_seconds')throw new Error('Use the header from one of the two sample CSVs.');
-  if(lines.length<2||lines.length>100001)throw new Error('Provide 1–100,000 rows.');
+  if(lines.length<2||lines.length>maxLogRows+1)throw new Error('Provide 1–100,000 rows.');
+  const fieldCount=events?5:2;
   const seen=new Set(),latencies=[];
   let blocked=0,allowed=0;
   for(let i=1;i<lines.length;i++){
     const row=i+1;
-    const fields=lines[i].split(',').map(s=>s.trim());
-    if(fields.length!==(events?5:2)||!fields[0])throw new Error('Malformed CSV row '+row);
+    const fields=lines[i].split(',',fieldCount+1).map(s=>s.trim());
+    if(fields.length!==fieldCount||!fields[0])throw new Error('Malformed CSV row '+row);
     const [id,start,ack,fetchAt,outcome]=fields;
     if(seen.has(id))throw new Error('Duplicate request ID in row '+row);
     seen.add(id);

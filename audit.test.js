@@ -92,3 +92,11 @@ test('reject invalid pairings instead of silently shrinking the sample',()=>{
     assert.throws(()=>A.parseLog(events(invalid),60),/row 2/);
   }
 });
+
+test('CSV rejects excess rows and fields even at the split limits',()=>{
+  const header='request_id,ack_seconds\n';
+  assert.throws(()=>A.readLog(header+'a,1'+','.repeat(100000)),/Malformed CSV row 2/);
+  assert.throws(()=>A.readLog(header+'a,1\n'.repeat(100001)),/100,000/);
+  assert.throws(()=>A.readLog('request_id,withdrawn_at,acknowledged_at,fetch_at,fetch_outcome\na,,,,,'),/Malformed/);
+  assert.deepEqual(A.readLog(header+'<img src=x>,1\r\n__proto__,2'),{requests:2,latencies:[1,2]});
+});

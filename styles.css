@@ -202,15 +202,15 @@ input[type="checkbox"] {accent-color:var(--accent);width:16px;height:16px;flex:n
   display:flex;align-items:center;text-align:left;gap:8px;justify-content:space-between;
   background:#f7f8fc;padding:9px 12px;border:1px solid transparent;border-radius:9px;font-weight:600;font-size:13px
 }
-#riskList button {display:grid;grid-template-columns:1fr auto 50px}
-#riskList button small {text-align:right}
+#riskList button {display:grid;grid-template-columns:1fr auto max-content}
+#riskList button small {text-align:right;white-space:nowrap}
 :is(#caseList,#riskList) button:hover {border-color:#bfb7ec}
 :is(#caseList,#riskList) button[aria-pressed="true"] {border-color:var(--accent);background:var(--wash);color:#422ba7}
 #timeline {list-style:none;padding:0;margin:16px 0;font-size:13px}
 #timeline li {position:relative;padding:6px 0 6px 20px;display:flex;gap:16px}
 #timeline li:before {content:"";position:absolute;left:0;top:12px;width:8px;height:8px;border-radius:50%;background:#7660ec}
 #timeline li:not(:last-child):after {content:"";position:absolute;left:3px;top:20px;bottom:-12px;width:2px;background:#dfdafa}
-#timeline span {font-weight:600;color:var(--muted);flex:0 0 56px}
+#timeline span {font-weight:600;color:var(--muted);flex:0 0 auto;min-width:56px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #caseNote,#nextAction,#replayNotice {background:#f3f1ff;padding:12px;border-radius:9px;font-size:13px;color:#433978}
 #caseNote {min-height:63px}
 .notice {color:var(--muted);font-size:13px}

@@ -4,18 +4,21 @@ from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal, TypedDict
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import metrics
+from .http_policy import DashboardAPI, JsonRoute
 from .replay import Replay, load_seed, replay
 from .triage import Report, Scenario, triage
 
 MAX_BODY_BYTES = 4096
-app = FastAPI(title="No-Parity Audit Lab", docs_url=None, redoc_url=None,
-              max_body_size=MAX_BODY_BYTES)
+app = DashboardAPI(
+    title="No-Parity Audit Lab", docs_url=None, redoc_url=None, max_body_size=MAX_BODY_BYTES
+)
+app.router.route_class = JsonRoute
 triage_lock = Lock()
 PACKAGE = Path(__file__).resolve().parent
 PUBLIC = PACKAGE / "static" if (PACKAGE / "static").is_dir() else PACKAGE.parent
@@ -127,6 +130,7 @@ def dashboard() -> FileResponse:
 
 @app.get("/{name}", include_in_schema=False)
 def asset(name: str) -> FileResponse:
-    if name not in ASSETS or (PUBLIC / name).is_symlink():
+    path = PUBLIC / name
+    if name not in ASSETS or path.is_symlink() or not path.is_file():
         raise HTTPException(status_code=404)
-    return FileResponse(PUBLIC / name)
+    return FileResponse(path)

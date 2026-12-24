@@ -8,6 +8,13 @@ async function check(browser, url, width, height) {
   const page = await browser.newPage({viewport:{width,height}});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    if(new URL(request.url()).origin!==new URL(url).origin)errors.push('Unexpected external request');
+  });
+  await page.addInitScript(()=>{
+    window.policyErrors=[];
+    document.addEventListener('securitypolicyviolation',event=>window.policyErrors.push(event.violatedDirective));
+  });
   await page.goto(url + '#audit');
   const visible = selector => page.locator(selector).isVisible();
   const top = async selector => (await page.locator(selector).boundingBox()).y;
@@ -41,7 +48,20 @@ async function check(browser, url, width, height) {
     await page.click('#verify');
     await page.getByText(/Python and browser results agree/).waitFor();
     await page.click('.nav nav a[href="#triage"]');
+    const checkLine = async locator => {
+      await locator.first().waitFor();
+      const single = await locator.evaluateAll(nodes => nodes.every(node=>{
+        const range=document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects().length===1 && node.scrollWidth<=node.clientWidth;
+      }));
+      assert.ok(single,'Wrapped or clipped at '+width);
+      await checkWidth();
+    };
+    await checkLine(page.locator('#riskList small').filter({hasText:'Unscored'}));
     await page.check('#attachCase');
+    await page.click('.nav nav a[href="#replay"]');
+    await checkLine(page.locator('#timeline span'));
   }
   await page.click('.nav nav a[href="#economics"]');
   await page.emulateMedia({media:'print'});
@@ -56,6 +76,7 @@ async function check(browser, url, width, height) {
   await page.emulateMedia({media:'screen'});
   assert.ok(await visible('#economics'));
   assert.equal(await visible('#audit'),false);
+  assert.deepEqual(await page.evaluate(()=>window.policyErrors),[]);
   assert.deepEqual(errors,[]);
   await page.close();
   console.log('Passed',width,height,url);
