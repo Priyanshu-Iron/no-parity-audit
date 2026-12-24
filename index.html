@@ -8,89 +8,171 @@
 <script defer src="audit.js"></script><script defer src="app.js"></script><script defer src="receipts.js"></script><script defer src="replay.js"></script><script defer src="triage.js"></script>
 </head>
 <body>
-<header class="nav"><a class="brand" href="#top"><span class="brandmark" aria-hidden="true">N<span>–</span></span><span>NO-PARITY <small>AUDIT LAB</small></span></a><nav aria-label="Navigation"><a href="#audit">Audit</a><a href="#replay">Replay</a><a href="#triage">ML triage</a><a href="#economics">Economics</a><a href="#methodology">Methodology</a></nav><span class="badge" id="modeBadge">SYNTHETIC ONLY</span></header>
-<main id="top">
-<aside id="hostedNotice" class="hosted-notice" hidden>
-  <strong>Public HTTPS demo · Synthetic, non-sensitive data only</strong>
-  Never use real audit data. <b>Check with Python</b> sends aggregates (including CSV counts and timings), the blocker flag and retention choice to the hosted backend.
-  Replay and triage send demo settings. <b>Evaluate scenario</b> also sends synthetic numbers and the selected outcome.
-  Raw CSV files, row IDs, reports and receipt files stay in your browser.
-</aside>
-<section class="hero">
-<div><p class="eyebrow">THE UNPAID NO / CHALLENGE 02</p><h1>Make saying <em>no</em><br>as fair as saying yes.</h1><p class="lead">Examine consent revenue, the effort to withdraw, how quickly withdrawal is acknowledged and whether it stops future access.</p><div class="hero-actions"><a href="#audit" class="button primary">Start an audit <span aria-hidden="true">↗</span></a><button class="button secondary" id="sample">Load illustrative audit</button></div><p class="disclaimer">No personal data required. Results are proposed research benchmarks, not findings of legal non-compliance.</p></div>
-<aside class="hero-card"><div class="section-label">AUDIT SIGNALS</div><div class="hero-graphic"><span class="yes-no">YES</span><span class="divider"></span><span class="yes-no no">NO</span></div><p class="statline"><b>01</b> Revenue dependence</p><p class="statline"><b>02</b> Withdrawal effort</p><p class="statline"><b>03</b> Acknowledgement speed</p><p class="statline"><b>04</b> Revocation effectiveness</p><p class="muted">Four independent checks. No weighted average that hides a weakness.</p>
-<a href="#triage" class="triage-link"><span>Explore anomaly triage<small>5 synthetic cases · Isolation Forest</small></span><span aria-hidden="true">↓</span></a></aside>
-</section>
-<section class="section" id="audit">
-<div class="section-heading"><div><p class="eyebrow">01 / SCORECARD<span class="print-only"> · NO-PARITY AUDIT LAB</span></p><h2>Test a consent journey.</h2><p><span id="auditGuide">Use only synthetic, non-sensitive counts for one entity and reporting period.</span> No live provider connection.</p></div><div class="tools"><button class="button secondary" id="reset">Reset</button><button class="button secondary" id="export" disabled>Export JSON ↓</button><button class="button secondary" id="print">Print / PDF</button></div></div>
-<details class="import">
-  <summary>Integrity receipt · Download or verify locally</summary>
-  <div class="verification">
-    <button class="button secondary" id="downloadReceipt" disabled>Download receipt ↓</button>
-    <span id="receiptNote" role="status"></span>
-  </div>
-  <p>Choose both files to check them in this tab. Neither file is uploaded. A match checks bytes only. It cannot establish who created the report, when it existed or whether it is accurate.</p>
-  <div class="formats">
-    <label>Exported JSON (up to 5 MiB)<input id="reportFile" type="file" accept=".json,application/json"></label>
-    <label>Receipt JSON (up to 4 KiB)<input id="receiptFile" type="file" accept=".json,application/json"></label>
-  </div>
-  <p id="receiptResult" role="status"></p>
-</details>
-<div class="context"><label>Entity or anonymised ID<input id="entity" placeholder="e.g. Demo provider A" maxlength="100"></label><label>Reporting period<input id="period" placeholder="e.g. December 2026" maxlength="60"></label><label>Evidence reference (optional)<input id="evidence" placeholder="e.g. audit log / contract reference" maxlength="150"></label></div>
-<p class="print-only" id="reportContext"></p>
-<div class="dashboard">
-  <div aria-live="polite"><b id="summary">0 of 4 metrics assessed</b><p id="summaryDetail">Missing evidence is not a pass.</p></div>
-  <nav class="overview" aria-label="Jump to audit metric">
-    <a href="#revenue"><span>01 · Revenue dependence</span><strong id="revBrief">—</strong></a>
-    <a href="#effort"><span>02 · Withdrawal effort</span><strong id="effortBrief">—</strong></a>
-    <a href="#speed"><span>03 · Acknowledgement</span><strong id="speedBrief">—</strong></a>
-    <a href="#revocation"><span>04 · Revocation</span><strong id="accessBrief">—</strong></a>
+<a class="skip" href="#top">Skip to dashboard</a>
+<header class="nav">
+  <a class="brand" href="#audit">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#6847ee"/><path fill="white" d="M11 33V11h5l12 13V11h5v22h-5L16 20v13Z"/></svg>
+    <h1>No-Parity <span>Audit Lab</span></h1>
+  </a>
+  <nav aria-label="Dashboard">
+    <a href="#audit"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Audit</a>
+    <a href="#replay"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.6 7M3 4v6h6M10 8l6 4-6 4z"/></svg>Replay</a>
+    <a href="#triage"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>ML triage</a>
+    <a href="#economics"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/></svg>Economics</a>
+    <a href="#methodology"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg><span class="long-label">Methodology</span><span class="short-label">Methods</span></a>
   </nav>
-  <p id="retentionBrief"></p>
-  <div class="verification">
-    <button class="button secondary" id="verify" disabled>Check with Python</button>
-    <p id="verifyNote" role="status"></p>
-  </div>
-</div>
-<label class="check attach"><input type="checkbox" id="includeTriage" disabled autocomplete="off">
-<span id="attachLabel">Optional · Select a synthetic case in ML triage to attach it to JSON and PDF.</span></label>
-<details class="import" id="import">
-  <summary>Import a local CSV for acknowledgement or paired events</summary>
-  <p>Use random IDs only. Never include personal data. Use one row per withdrawal and the exact sample headers. Files stay in this tab (5 MB and 100,000 rows maximum).</p>
-  <div class="formats">
-    <div><a href="sample-acknowledgements.csv" download>Download acknowledgement CSV</a>
-    <p>Updates 03 only. Set the SLA in 03 first. Leave <code>ack_seconds</code> blank for missing acknowledgements.</p></div>
-    <div><a href="sample-events.csv" download>Download paired event CSV</a>
-    <p>Updates 03 and 04. Use UTC times like <code>2026-12-01T09:00:00Z</code>. Acknowledgement may be blank. Mark a later fetch <code>blocked</code>, <code>allowed</code> or <code>unknown</code>. Missing results count as unknown. Review retention separately after import.</p></div>
-  </div>
-  <label>Choose a synthetic log<input id="csv" type="file" accept=".csv,text/csv"></label>
-  <p id="csvNote" role="status"></p>
+  <span class="mode" id="modeBadge">SYNTHETIC ONLY</span>
+</header>
+<main id="top" tabindex="-1">
+<details id="hostedNotice" class="hosted-notice" hidden>
+  <summary>Public HTTPS demo · Synthetic, non-sensitive data only</summary>
+  <p>Never use real audit data. <b>Check with Python</b> sends aggregates (including CSV counts and timings), the blocker flag and retention choice to the hosted backend.
+  Replay and triage send demo settings. <b>Evaluate scenario</b> also sends synthetic numbers and the selected outcome.
+  Raw CSV files, row IDs, reports and receipt files stay in your browser.</p>
 </details>
-<div class="auditgrid">
-<article id="revenue" class="metric"><div class="metric-top"><span class="metric-number">01</span><span id="revStatus" class="status none">Not assessed</span></div><h3>Revenue dependence</h3><p>How much of consent-management revenue depends on successful consent-mediated access?</p><div class="inputs"><label>Total revenue (₹)<input id="total" type="number" min="0" step="any" placeholder="0"></label><label>Consent-dependent revenue (₹)<input id="dependent" type="number" min="0" step="any" placeholder="0"></label></div><div class="result"><span id="revVal" class="big">—</span><span>Proposed target: 0%</span><div class="meter"><i id="revMeter"></i></div></div><p id="revNote" class="note">Use contracts, fee schedules, invoices and a monthly ledger.</p></article>
-<article id="effort" class="metric"><div class="metric-top"><span class="metric-number">02</span><span id="effortStatus" class="status none">Not assessed</span></div><h3>Withdrawal effort</h3><p>Pair each grant with one withdrawal for the same device, purpose and journey. Count mandatory steps across the same pairs. Both counts must match and exceed zero.</p><div class="inputs"><label>Median grant steps<input id="grant" type="number" min="0" step="any" placeholder="0"></label><label>Median withdrawal steps<input id="withdraw" type="number" min="0" step="any" placeholder="0"></label><label>Matched grant journeys (n)<input id="grantN" type="number" min="0" step="1" placeholder="0"></label><label>Matched withdrawal journeys (n)<input id="withdrawN" type="number" min="0" step="1" placeholder="0"></label></div><label class="check"><input id="blockers" type="checkbox"> Additional mandatory blockers observed</label><div class="result"><span id="effortVal" class="big">—</span><span>Proposed target: ≤ 1.0×</span><div class="meter"><i id="effortMeter"></i></div></div><p id="effortNote" class="note">Match device, purpose and user journey; count mandatory steps.</p></article>
-<article id="speed" class="metric"><div class="metric-top"><span class="metric-number">03</span><span id="speedStatus" class="status none">Not assessed</span></div><h3>Withdrawal acknowledgement</h3><p>Share of all withdrawals the business acknowledged within the SLA. For acknowledged requests only, average the middle two times for an even sample median and use nearest rank for p95.</p><div class="inputs"><label>Published SLA (seconds)<input id="sla" type="number" min="0" step="any" placeholder="60"></label><label>Withdrawals (n)<input id="requests" type="number" min="0" step="1" placeholder="0"></label><label>Acknowledged in SLA (n)<input id="ontime" type="number" min="0" step="1" placeholder="0"></label><label>Acknowledged in total (n)<input id="acked" type="number" min="0" step="1" placeholder="0"></label><label>Median acknowledgement (s)<input id="p50" type="number" min="0" step="any" placeholder="optional"></label><label>95th percentile (s)<input id="p95" type="number" min="0" step="any" placeholder="optional"></label></div><div class="result"><span id="speedVal" class="big">—</span><span>Proposed target: ≥ 95% within SLA</span><div class="meter"><i id="speedMeter"></i></div></div><p id="speedNote" class="note">Include unacknowledged requests in the denominator, and publish the latency distribution.</p></article>
-<article class="metric" id="revocation">
-  <div class="metric-top"><span class="metric-number">04</span><span id="accessStatus" class="status none">Not assessed</span></div>
-  <h3>Revocation effectiveness</h3>
+<section class="section" tabindex="-1" id="audit" aria-labelledby="auditTitle">
+  <div class="section-heading">
+    <div>
+      <h2 class="print-only">No-Parity Audit Lab · Synthetic audit</h2>
+      <h2 id="auditTitle" class="screen-only">Is saying no as easy as saying yes?</h2>
+      <p id="auditGuide" class="screen-only">Compare the steps to give and withdraw consent. Does withdrawal stop future access?</p>
+    </div>
+    <div class="tools">
+      <button class="button quiet" id="reset"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.6 7M3 4v6h6"/></svg>Reset</button>
+      <a class="button secondary" href="#import"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg>Import CSV</a>
+      <button class="button primary" id="sample"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7l10-5 10 5-10 5z M2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Try sample audit</button>
+    </div>
+  </div>
+  <p class="print-only" id="reportContext"></p>
+  <div class="dashboard">
+    <svg class="wave" viewBox="0 0 790 130" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="ribbon"><stop stop-color="#937aff" stop-opacity="0"/><stop offset=".48" stop-color="#b398ff"/><stop offset=".72" stop-color="#63d9ff"/><stop offset="1" stop-color="#9171ff" stop-opacity="0"/></linearGradient></defs>
+      <g fill="none" stroke="url(#ribbon)">
+        <path d="M0 130 C190 -70 200 240 384 50 S600 65 790 90"/>
+        <path d="M0 126 C190 -64 200 231 384 53 S600 58 790 93"/>
+        <path d="M0 122 C190 -58 200 222 384 56 S600 51 790 96"/>
+        <path d="M0 118 C190 -52 200 213 384 59 S600 44 790 99"/>
+        <path d="M0 114 C190 -46 200 204 384 62 S600 37 790 102"/>
+        <path d="M0 110 C190 -40 200 195 384 65 S600 30 790 105"/>
+        <path d="M0 106 C190 -34 200 186 384 68 S600 23 790 108"/>
+        <path d="M0 102 C190 -28 200 177 384 71 S600 16 790 111"/>
+        <path d="M0 98 C190 -22 200 168 384 74 S600 9 790 114"/>
+        <path d="M0 94 C190 -16 200 159 384 77 S600 2 790 117"/>
+        <path d="M0 90 C190 -10 200 150 384 80 S600 -5 790 120"/>
+        <path d="M0 86 C190 -4 200 141 384 83 S600 -12 790 123"/>
+        <path d="M0 82 C190 2 200 132 384 86 S600 -19 790 126"/>
+        <path d="M0 78 C190 8 200 123 384 89 S600 -26 790 129"/>
+        <path d="M0 74 C190 14 200 114 384 92 S600 -33 790 132"/>
+        <path d="M0 70 C190 20 200 105 384 95 S600 -40 790 135"/>
+        <path d="M0 66 C190 26 200 96 384 98 S600 -47 790 138"/>
+        <path d="M0 62 C190 32 200 87 384 101 S600 -54 790 141"/>
+        <path d="M0 58 C190 38 200 78 384 104 S600 -61 790 144"/>
+        <path d="M0 54 C190 44 200 69 384 107 S600 -68 790 147"/>
+        <path d="M0 50 C190 50 200 60 384 110 S600 -75 790 150"/>
+        <path d="M0 46 C190 56 200 51 384 113 S600 -82 790 153"/>
+        <path d="M0 42 C190 62 200 42 384 116 S600 -89 790 156"/>
+        <path d="M0 38 C190 68 200 33 384 119 S600 -96 790 159"/>
+        <path d="M0 34 C190 74 200 24 384 122 S600 -103 790 162"/>
+      </g>
+    </svg>
+    <div class="ring" aria-hidden="true"><b id="coverage">0/4</b></div>
+    <div class="progress" aria-live="polite">
+      <span class="screen-only safety">Synthetic data only</span>
+      <b id="summary">0 of 4 metrics assessed</b>
+      <p id="summaryDetail">Select a check to edit its inputs.</p>
+    </div>
+    <div class="verification">
+      <button class="button" id="verify" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 12l3 3 5-6"/></svg>Check with Python</button>
+      <p id="verifyNote" role="status"></p>
+    </div>
+  </div>
+  <nav class="overview" aria-label="Choose an audit metric">
+    <a href="#revenue" class="card revenue">
+      <span class="card-title"><span class="tile"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14M5 8h14M8 4h2a5 5 0 0 1 0 10H6l9 7"/></svg></span>Revenue dependence</span>
+      <span class="reading"><strong id="revBrief">—</strong><span id="revState" class="status none">Not assessed</span></span>
+      <span class="target">Target 0% <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+    </a>
+    <a href="#effort" class="card effort">
+      <span class="card-title"><span class="tile"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h16l-5-5M20 16H4l5 5"/></svg></span>Withdrawal effort</span>
+      <span class="reading"><strong id="effortBrief">—</strong><span id="effortState" class="status none">Not assessed</span></span>
+      <span class="target">Target ≤ 1× · no blockers <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+    </a>
+    <a href="#speed" class="card speed">
+      <span class="card-title"><span class="tile"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></svg></span>Acknowledgement</span>
+      <span class="reading"><strong id="speedBrief">—</strong><span id="speedState" class="status none">Not assessed</span></span>
+      <span class="target">Target ≥ 95% in SLA <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+    </a>
+    <a href="#revocation" class="card revocation">
+      <span class="card-title"><span class="tile"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM9 9l6 6m0-6-6 6"/></svg></span>Revocation</span>
+      <span class="reading"><strong id="accessBrief">—</strong><span id="accessState" class="status none">Not assessed</span></span>
+      <span class="target">Target 100% blocked <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+    </a>
+  </nav>
+  <div class="workspace">
+    <div class="auditgrid">
+<article id="revenue" tabindex="-1" class="metric">
+<div class="metric-top"><span class="metric-number">01</span>
+<h3>Revenue dependence</h3><span id="revStatus" class="status none">Not assessed</span>
+</div>
+<p>How much of consent-management revenue depends on successful consent-mediated access?</p>
+<div class="inputs"><label>Total revenue (₹)<input id="total" type="number" min="0" step="any" placeholder="0"></label><label>Consent-dependent revenue (₹)<input id="dependent" type="number" min="0" step="any" placeholder="0"></label>
+</div>
+<div class="result"><span id="revVal" class="big">—</span><span>Target 0%</span>
+<div class="meter"><i id="revMeter"></i>
+</div>
+</div>
+<p id="revNote" class="note">Use contracts, fee schedules, invoices and a monthly ledger.</p>
+</article>
+<article id="effort" tabindex="-1" hidden class="metric">
+<div class="metric-top"><span class="metric-number">02</span>
+<h3>Withdrawal effort</h3><span id="effortStatus" class="status none">Not assessed</span>
+</div>
+<p>Pair each grant with one withdrawal for the same device, purpose and journey. Count mandatory steps across the same pairs. Both counts must match and exceed zero.</p>
+<div class="inputs"><label>Median grant steps<input id="grant" type="number" min="0" step="any" placeholder="0"></label><label>Median withdrawal steps<input id="withdraw" type="number" min="0" step="any" placeholder="0"></label><label>Matched grant journeys (n)<input id="grantN" type="number" min="0" step="1" placeholder="0"></label><label>Matched withdrawal journeys (n)<input id="withdrawN" type="number" min="0" step="1" placeholder="0"></label>
+</div><label class="check"><input id="blockers" type="checkbox"> Additional mandatory blockers observed</label>
+<div class="result"><span id="effortVal" class="big">—</span><span>Target ≤ 1.0× without extra blockers</span>
+<div class="meter"><i id="effortMeter"></i>
+</div>
+</div>
+<p id="effortNote" class="note">Match device, purpose and user journey; count mandatory steps.</p>
+</article>
+<article id="speed" tabindex="-1" hidden class="metric">
+<div class="metric-top"><span class="metric-number">03</span>
+<h3>Withdrawal acknowledgement</h3><span id="speedStatus" class="status none">Not assessed</span>
+</div>
+<p>Share of all withdrawals the business acknowledged within the SLA. For acknowledged requests only, average the middle two times for an even sample median and use nearest rank for p95.</p>
+<div class="inputs"><label>Published SLA (seconds)<input id="sla" type="number" min="0" step="any" placeholder="60"></label><label>Withdrawals (n)<input id="requests" type="number" min="0" step="1" placeholder="0"></label><label>Acknowledged in SLA (n)<input id="ontime" type="number" min="0" step="1" placeholder="0"></label><label>Acknowledged in total (n)<input id="acked" type="number" min="0" step="1" placeholder="0"></label><label>Median acknowledgement (s)<input id="p50" type="number" min="0" step="any" placeholder="optional"></label><label>95th percentile (s)<input id="p95" type="number" min="0" step="any" placeholder="optional"></label>
+</div>
+<div class="result"><span id="speedVal" class="big">—</span><span>Target ≥ 95% within SLA</span>
+<div class="meter"><i id="speedMeter"></i>
+</div>
+</div>
+<p id="speedNote" class="note">Include unacknowledged requests in the denominator, and publish the latency distribution.</p>
+</article>
+<article class="metric" id="revocation" tabindex="-1" hidden>
+  <div class="metric-top"><span class="metric-number">04</span><h3>Revocation effectiveness</h3><span id="accessStatus" class="status none">Not assessed</span>
+</div>
   <p>Did a later fetch under the same consent get blocked? Count one test per withdrawal. Acknowledgement alone cannot confirm a block.</p>
   <div class="inputs">
     <label>Sampled withdrawals (n)<input id="withdrawals" type="number" min="0" step="1" placeholder="All cases"></label>
     <label>Confirmed blocked (n)<input id="blocked" type="number" min="0" step="1" placeholder="0"></label>
     <label>Confirmed allowed (n)<input id="allowed" type="number" min="0" step="1" placeholder="0"></label>
-    <div class="unknown"><label for="unknown">Unknown (calculated)</label><output id="unknown" for="withdrawals blocked allowed">—</output></div>
+    <div class="unknown"><label for="unknown">Unknown (calculated)</label><output id="unknown" for="withdrawals blocked allowed">—</output>
+</div>
   </div>
   <div class="result">
     <span id="accessVal" class="big">—</span>
     <span>Confirmed blocked ÷ all sampled withdrawals · Target 100%</span>
-    <div class="meter split" aria-hidden="true"><i id="accessMeter"></i><i id="allowedMeter"></i></div>
+    <div class="meter split" aria-hidden="true"><i id="accessMeter"></i><i id="allowedMeter"></i>
+</div>
     <div class="breakdown">
       <span><i class="dot green"></i><b id="blockedCount">—</b> blocked</span>
       <span><i class="dot orange"></i><b id="allowedCount">—</b> allowed</span>
       <span><i class="dot gray"></i><b id="unknownCount">—</b> unknown</span>
     </div>
   </div>
-  <p class="note" id="accessNote"></p>
+  <p class="note" id="accessNote">
+</p>
   <p class="note">Missing or inconclusive tests stay in the denominator as unknown.</p>
   <div class="retention">
     <label>Was retention of previously shared data explained to the user?
@@ -103,14 +185,55 @@
     <p class="note">This disclosure is assessed separately. Revocation does not prove deletion of data already held.</p>
   </div>
 </article>
-</div>
+  <section class="utility" id="import" hidden tabindex="-1">
+    <div class="metric-top"><h3>Import CSV</h3><a class="return" href="#audit">Back to checks <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></a></div>
+    <p>Use random IDs only. Never include personal data. Use one row per withdrawal and the exact sample headers. Files stay in this tab (5 MB and 100,000 rows maximum).</p>
+  <div class="formats">
+    <div><a href="sample-acknowledgements.csv" download>Download acknowledgement CSV</a>
+    <p>Updates 03 only. <a href="#sla">Set the SLA</a> in 03 first. Leave <code>ack_seconds</code> blank for missing acknowledgements.</p></div>
+    <div><a href="sample-events.csv" download>Download paired event CSV</a>
+    <p>Updates 03 and 04. Use UTC times like <code>2026-12-01T09:00:00Z</code>. Acknowledgement may be blank. Mark a later fetch <code>blocked</code>, <code>allowed</code> or <code>unknown</code>. Missing results count as unknown. Review retention separately after import.</p></div>
+  </div>
+  <label>Choose a synthetic log<input id="csv" type="file" accept=".csv,text/csv"></label>
+  <p id="csvNote" role="status"></p>
+  </section>
+  <section class="utility" id="context" hidden tabindex="-1">
+    <div class="metric-top"><h3>Report details</h3><a class="return" href="#audit">Back to checks <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></a></div>
+    <p>Optional synthetic context for your JSON and PDF. These fields stay in your browser.</p><div class="context"><label>Entity or anonymised ID<input id="entity" placeholder="e.g. Demo provider A" maxlength="100"></label><label>Reporting period<input id="period" placeholder="e.g. December 2026" maxlength="60"></label><label>Evidence reference (optional)<input id="evidence" placeholder="e.g. audit log / contract reference" maxlength="150"></label></div>
+  </section>
+  <section class="utility" id="receipt" hidden tabindex="-1">
+    <div class="metric-top"><h3>Integrity receipt</h3><a class="return" href="#audit">Back to checks <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></a></div>
+    <div class="verification">
+    <button class="button secondary" id="downloadReceipt" disabled>Download receipt ↓</button>
+    <span id="receiptNote" role="status"></span>
+  </div>
+  <p>Choose both files to check them in this tab. Neither file is uploaded. A match checks bytes only. It cannot establish who created the report, when it existed or whether it is accurate.</p>
+  <div class="formats">
+    <label>Exported JSON (up to 5 MiB)<input id="reportFile" type="file" accept=".json,application/json"></label>
+    <label>Receipt JSON (up to 4 KiB)<input id="receiptFile" type="file" accept=".json,application/json"></label>
+  </div>
+  <p id="receiptResult" role="status"></p>
+  </section>
+    </div>
+    <aside class="report" id="exportTools" tabindex="-1">
+      <h3><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 2h10l4 4v16H5zM14 2v5h5M9 12h6m-6 4h5"/></svg>Audit report</h3>
+      <a href="#context"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM7 10h4m-4 4h10"/></svg>Report details <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
+      <a href="#receipt"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM9 10h6m-6 4h4"/></svg>Integrity receipt <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></a>
+      <p id="retentionBrief"></p>
+      <label class="check attach"><input type="checkbox" id="includeTriage" disabled autocomplete="off">
+<span id="attachLabel">Optional · Select a synthetic case in ML triage to attach it to JSON and PDF.</span></label>
+      <div class="tools">
+        <button class="button secondary" id="export" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Export JSON</button>
+        <button class="button secondary" id="print" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print / PDF</button>
+      </div>
+    </aside>
+  </div>
 </section>
-<section class="section" id="replay" aria-labelledby="replayTitle">
+<section class="section" tabindex="-1" id="replay" hidden aria-labelledby="replayTitle">
   <div class="section-heading">
     <div>
-      <p class="eyebrow">02 / SYNTHETIC REPLAY</p>
-      <h2 id="replayTitle">What happened after withdrawal?</h2>
-      <p>Follow five synthetic consents from request to a later fetch. Each test uses the same consent as its withdrawal. This demo leaves your scorecard unchanged.</p>
+      <h2 id="replayTitle">Withdrawal replay</h2>
+      <p>Follow five synthetic withdrawals and later fetches under the same consent. Your audit stays unchanged.</p>
     </div>
     <span class="badge dark">SIMULATION</span>
   </div>
@@ -137,32 +260,49 @@
         <ol id="timeline"></ol>
         <p id="caseNote"></p>
       </div>
-    </div>
     <div class="notice">
       <b>Separate retention notice shown to the user</b>
       <p id="replayNotice"></p>
       <span id="noticeAssessment"></span> Neither the notice nor a blocked fetch proves deletion.
     </div>
-    <a class="inline-link" href="#triage">Inspect this replay in ML triage ↓</a>
+    <a class="inline-link" id="inspectReplay" href="#triage">Inspect replay in ML triage →</a>
+    </div>
   </div>
   <p class="disclaimer">Proposed research targets only. No provider is contacted and no data is fetched or deleted. The repair simulates a new denial for the allowed case. Missing evidence stays unknown.</p>
 </section>
-<section class="section" id="triage" aria-labelledby="triageTitle">
+<section class="section" tabindex="-1" id="triage" hidden aria-labelledby="triageTitle">
   <div class="section-heading">
     <div>
-      <p class="eyebrow">03 / ML TRIAGE</p>
-      <h2 id="triageTitle">Which case needs a closer look?</h2>
-      <p>Allowed fetches always come first. Isolation Forest highlights unusual timing and effort for review. Each signal stays separate from the four audit metrics.</p>
+      <h2 id="triageTitle">ML triage</h2>
+      <p>Allowed fetches take priority over Isolation Forest alerts. These signals are separate from the audit.</p>
     </div>
     <span class="badge">SYNTHETIC ONLY</span>
   </div>
   <div class="triage-tools">
     <p role="status" id="triageStatus">Waiting for FastAPI…</p>
     <div class="tools">
-      <a class="button secondary" href="#replay">Replay &amp; repair ↑</a>
+      <a class="button secondary" href="#replay">Replay &amp; repair</a>
       <button class="button secondary" id="loadCases" disabled>Load seed cases</button>
     </div>
   </div>
+  <details class="scenario" id="scenario">
+    <summary>Evaluate a scenario</summary>
+  <form id="scenarioForm" autocomplete="off">
+    <p>Compare one hypothetical withdrawal with the queue. Selecting <b>Evaluate scenario</b> sends synthetic numbers and the selected outcome to <span id="scenarioTarget">FastAPI</span>. Leave unknowns blank. Missing features stay unscored.</p>
+    <fieldset id="scenarioFields" disabled>
+      <label>Acknowledgement (s)<input id="ack_seconds" type="number" min="0" max="604800" step="any" value="240" placeholder="Unknown"></label>
+      <label>Notification (s)<input id="notification_seconds" type="number" min="0" max="604800" step="any" value="55" placeholder="Unknown"></label>
+      <label>Retry count<input id="retries" type="number" min="0" max="10000" step="1" value="8" placeholder="Unknown"></label>
+      <label>Grant steps<input id="grant_steps" type="number" min="1" max="10000" step="1" value="3" placeholder="Unknown"></label>
+      <label>Withdrawal steps<input id="withdrawal_steps" type="number" min="0" max="10000" step="1" value="12" placeholder="Unknown"></label>
+      <label>Later fetch<select id="fetch_outcome"><option value="unknown">Unknown</option><option value="blocked" selected>Blocked</option><option value="allowed">Allowed</option></select></label>
+    </fieldset>
+    <div class="tools">
+      <button type="submit" id="evaluate" class="button primary" disabled>Evaluate scenario</button>
+      <p class="note" id="scenarioNote" role="status"></p>
+    </div>
+  </form>
+  </details>
   <div id="triageResults" hidden>
     <div class="workbench">
       <div class="queue">
@@ -185,6 +325,7 @@
         <p class="note">Both delays start at withdrawal. Effort is withdrawal ÷ grant steps. <span class="plot-col">Shading spans the middle 90% on each row’s own scale. Dots mark observations.</span> These comparisons describe differences and cannot identify exact model contributions.</p>
       </article>
     </div>
+    <details class="model" id="model"><summary>Model validation &amp; limitations</summary>
     <div class="validation">
       <div><span>Normal training cases</span><strong id="baselineSize"></strong><small id="trainingSeed"></small></div>
       <div><span>False alerts</span><strong id="falseAlerts"></strong><small>Held-out normal</small></div>
@@ -192,42 +333,53 @@
       <div><b>How to read the model</b><p id="modelMethod"></p></div>
     </div>
     <p id="triageScope" class="disclaimer"></p>
+    </details>
     <div class="triage-tools report-tools">
       <label class="check"><input type="checkbox" id="attachCase" autocomplete="off"><span id="caseExportLabel"></span></label>
-      <a href="#audit" class="inline-link">Scorecard exports ↑</a>
+      <a href="#exportTools" class="inline-link">Audit exports →</a>
     </div>
   </div>
-  <form id="scenarioForm" class="scenario" autocomplete="off">
-    <h3>Try your own scenario</h3>
-    <p>Compare one hypothetical withdrawal with the queue. Selecting <b>Evaluate scenario</b> sends synthetic numbers and the selected outcome to <span id="scenarioTarget">FastAPI</span>. Leave unknowns blank. Missing features stay unscored.</p>
-    <fieldset id="scenarioFields" disabled>
-      <label>Acknowledgement (s)<input id="ack_seconds" type="number" min="0" max="604800" step="any" value="240" placeholder="Unknown"></label>
-      <label>Notification (s)<input id="notification_seconds" type="number" min="0" max="604800" step="any" value="55" placeholder="Unknown"></label>
-      <label>Retry count<input id="retries" type="number" min="0" max="10000" step="1" value="8" placeholder="Unknown"></label>
-      <label>Grant steps<input id="grant_steps" type="number" min="1" max="10000" step="1" value="3" placeholder="Unknown"></label>
-      <label>Withdrawal steps<input id="withdrawal_steps" type="number" min="0" max="10000" step="1" value="12" placeholder="Unknown"></label>
-      <label>Later fetch<select id="fetch_outcome"><option value="unknown">Unknown</option><option value="blocked" selected>Blocked</option><option value="allowed">Allowed</option></select></label>
-    </fieldset>
-    <div class="tools">
-      <button type="submit" id="evaluate" class="button primary" disabled>Evaluate scenario ↑</button>
-      <p class="note" id="scenarioNote" role="status"></p>
-    </div>
-  </form>
 </section>
 <section id="reportCase" class="print-only" hidden></section>
-<section class="section" id="economics">
-<div class="section-heading"><div><p class="eyebrow">04 / INCENTIVE SIMULATOR</p><h2>What could one yes be worth?</h2><p>Sahamati schedule · 1 Dec 2026. Each successful data packet per account counts as one billable fetch in this scenario.</p></div><span class="badge dark">SCENARIO, NOT OBSERVED REVENUE</span></div>
-<div class="sim"><div class="sim-input"><label>Successful billable fetches per fulfilled consent<input id="fetches" type="number" min="0" max="100000" step="any" value="11.3"></label><label>Data period<select id="periodFee"><option value="day">1 day / summary</option><option value="short">2–5 days</option><option value="week">1 week</option><option value="month">1 month</option><option value="four">4 months</option><option value="seven" selected>7 months</option><option value="thirteen">13 months</option></select></label><label>Monthly FIU volume tier<select id="tier"><option value="range" selected>All tiers (range)</option><option value="0">Tier 1 ≥10 million</option><option value="1">Tier 2 5–10 million</option><option value="2">Tier 3 1–5 million</option><option value="3">Tier 4 &lt;1 million</option></select></label><button id="baseline" class="button secondary">Reset to research scenario</button></div><div class="sim-output"><span class="section-label">AA UTILITY REVENUE (EXCLUDING TAX)</span><div class="comparison"><div><p>Consent → successful fetches</p><strong id="yesMoney">₹30.28–₹37.86</strong><div class="bar yesbar"></div></div><div><p>Refusal → no successful fetch</p><strong>₹0.00</strong><div class="bar nobar"></div></div></div><p id="feeCaption" class="note"></p></div></div>
+<section class="section" tabindex="-1" id="economics" aria-labelledby="economicsTitle" hidden>
+<div class="section-heading"><div>
+<h2 id="economicsTitle">Consent economics</h2>
+<p>Sahamati schedule · 1 Dec 2026. Each successful data packet per account counts as one billable fetch in this scenario.</p></div><span class="badge dark">HYPOTHETICAL</span></div>
+<div class="sim">
+<div class="sim-input">
+<label>Successful billable fetches per fulfilled consent<input id="fetches" type="number" min="0" max="100000" step="any" value="11.3"></label>
+<label>Data period<select id="periodFee"><option value="day">1 day / summary</option><option value="short">2–5 days</option><option value="week">1 week</option><option value="month">1 month</option><option value="four">4 months</option><option value="seven" selected>7 months</option><option value="thirteen">13 months</option></select></label>
+<label>Monthly FIU volume tier<select id="tier"><option value="range" selected>All tiers (range)</option><option value="0">Tier 1 ≥10 million</option><option value="1">Tier 2 5–10 million</option><option value="2">Tier 3 1–5 million</option><option value="3">Tier 4 &lt;1 million</option></select></label><button id="baseline" class="button secondary">Reset to research scenario</button></div>
+<div class="sim-output"><span class="section-label">AA UTILITY REVENUE (EXCLUDING TAX)</span>
+<div class="comparison"><div>
+<p>Consent → successful fetches</p><strong id="yesMoney">₹30.28–₹37.86</strong>
+<div class="bar yesbar"></div></div><div>
+<p>Refusal → no successful fetch</p><strong>₹0.00</strong>
+<div class="bar nobar"></div></div></div><p id="feeCaption" class="note"></p></div></div>
 <p class="disclaimer">The seven-month band spans ₹2.680–₹3.350 for the AA utility and ₹5.880–₹6.550 for the total ecosystem per packet. Only the AA component enters the estimate. The simulator retains the 1 Dec 2026 schedule. Sahamati’s 22 Dec 2026 circular changes two Deposit FI bands effective 1 Jan 2027. The 1-day DPU band will cover 1–2 days and the 2–5-day band will cover 3–5 days. The seven-month band and all corresponding fees stay unchanged.</p>
-<p class="disclaimer">This is not DPDP pricing, profit, or the observed average value of a consent. Account Aggregators and DPDP Consent Managers are separate regimes. The historical 7B/620M ratio is only a scenario input; actual billable fetches, data type, volume and commercial terms vary.</p>
+<p class="disclaimer">The estimate cannot establish DPDP pricing, profit or observed average consent value. Account Aggregators and DPDP Consent Managers are separate regimes. The historical 7B/620M ratio is only a scenario input; actual billable fetches, data type, volume and commercial terms vary.</p>
 </section>
-<section class="section methodology" id="methodology"><div><p class="eyebrow">05 / TRACEABILITY</p><h2>Evidence &amp; methodology.</h2><p>The four thresholds are proposed audit benchmarks. They are not statutory requirements or proof that any provider violates a rule. Verify independently and disclose sample sizes, exclusions and missing records.</p>
+<section class="section methodology" tabindex="-1" id="methodology" aria-labelledby="methodologyTitle" hidden><div>
+<h2 id="methodologyTitle">Evidence &amp; methodology</h2>
+<p>The four thresholds are proposed research benchmarks. They cannot establish legal compliance or misconduct. Verify independently and disclose sample sizes, exclusions and missing records.</p>
+<ul class="benchmarks">
+  <li>Revenue tied to successful access ÷ total consent-management revenue. Target 0%.</li>
+  <li>Median withdrawal ÷ grant steps on matched journeys. Target ≤ 1× with no extra blockers.</li>
+  <li>Acknowledged within SLA ÷ all withdrawals. Target ≥ 95%.</li>
+  <li>Confirmed blocks ÷ sampled withdrawals. Target 100%.</li>
+</ul>
 <p>For revocation, pair each withdrawal with one planned later fetch for the same consent. Only a denial tied to withdrawal counts toward the 100% target. Allowed fetches show access continued. Timeouts, unrelated errors and missing tests count as unknown.</p>
 <p>Check the user-facing notice separately for an explanation of what happens to data already shared. Consent life governs permission for future access. Data life concerns how long a recipient may keep shared data. Neither a notice nor a blocked fetch verifies deletion.</p>
-<p>Isolation Forest isolates unusual observations with random tree splits. The model learns only from synthetic normal cases. Held-out counts describe this simulation alone and cannot establish real-provider performance.</p></div><div class="source-list"><a href="https://sahamati.org.in/schedule-of-fees/" target="_blank" rel="noopener noreferrer"><b>01</b> Sahamati — Schedule of Fees ↗</a><a href="https://sahamati.org.in/frequently-asked-questions-on-the-economic-model/" target="_blank" rel="noopener noreferrer"><b>02</b> Sahamati — Economic Model FAQ ↗</a><a href="https://sahamati.org.in/media-article/account-aggregator-ecosystem-moves-towards-a-sustainable-economic-model-from-december-01-2026/" target="_blank" rel="noopener noreferrer"><b>03</b> Sahamati — network totals, 1 Dec 2026 ↗</a><a href="https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf" target="_blank" rel="noopener noreferrer"><b>04</b> DPDP Rules 2025, First Schedule ↗</a>
+<p>Isolation Forest isolates unusual observations with random tree splits. The model learns only from synthetic normal cases. Held-out counts describe this simulation alone and cannot establish real-provider performance.</p></div>
+<div class="source-list"><h3>Sources</h3>
+<a href="https://sahamati.org.in/schedule-of-fees/" target="_blank" rel="noopener noreferrer"><b>01</b> Sahamati — Schedule of Fees ↗</a>
+<a href="https://sahamati.org.in/frequently-asked-questions-on-the-economic-model/" target="_blank" rel="noopener noreferrer"><b>02</b> Sahamati — Economic Model FAQ ↗</a>
+<a href="https://sahamati.org.in/media-article/account-aggregator-ecosystem-moves-towards-a-sustainable-economic-model-from-december-01-2026/" target="_blank" rel="noopener noreferrer"><b>03</b> Sahamati — network totals, 1 Dec 2026 ↗</a>
+<a href="https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf" target="_blank" rel="noopener noreferrer"><b>04</b> DPDP Rules 2025, First Schedule ↗</a>
 <a href="https://sahamati.org.in/wp-content/uploads/2026/12/261201-Economic-Model-Implementation-Circular.pdf" target="_blank" rel="noopener noreferrer"><b>05</b> Sahamati — 1 Dec 2026 circular ↗</a>
 <a href="https://github.com/Sahamati/customer-experience-guidelines/blob/main/consent-guidelines.md" target="_blank" rel="noopener noreferrer"><b>06</b> Sahamati — Consent life &amp; data life ↗</a>
 <a href="https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html" target="_blank" rel="noopener noreferrer"><b>07</b> scikit-learn — Isolation Forest ↗</a>
 <a href="https://sahamati.org.in/wp-content/uploads/2026/12/261221-Economic-Model-Update-Circular.pdf" target="_blank" rel="noopener noreferrer"><b>08</b> Sahamati — 22 Dec 2026 circular, effective 1 Jan 2027 ↗</a></div></section>
-</main><footer><span>No-Parity Audit Lab · The Unpaid No</span><span>CSV and receipt files stay in this tab. No analytics or third-party API calls.</span></footer>
+</main>
+<footer><span>Proposed research benchmarks only · No live provider connection</span><span>CSV and receipt files stay in this tab. No analytics or third-party API calls.</span></footer>
 </body></html>

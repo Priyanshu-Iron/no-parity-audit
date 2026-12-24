@@ -10,10 +10,14 @@ const read=file=>fs.readFileSync(path.join(__dirname,file),'utf8');
 // Exercise the scripts linked by index.html in order, with in-memory controls and downloads.
 function loadApp(fetch,crypto,location,asset=read){
   const html=asset('index.html');
-  const ui={};
+  const ui={},links=[],views=[],panels=[],events={};
+  let focused,prints=0;
   function control(){
-    return {value:'',files:[],style:{},validity:{},children:[],selectedOptions:[{textContent:''}],
-      scrollIntoView(){},checkValidity(){return true;},click(){},
+    return {textContent:'',value:'',files:[],style:{setProperty(k,v){this[k]=v;}},validity:{},children:[],selectedOptions:[{textContent:''}],
+      scrollIntoView(){this.scrolled=true;},focus(){focused=this;},
+      getBoundingClientRect(){return {top:this.top??200};},
+      getAttribute(key){return this[key];},removeAttribute(key){delete this[key];},
+      checkValidity(){return true;},click(){},
       setAttribute(key,value){this[key]=value;},
       append(...nodes){this.children.push(...nodes);},
       replaceChildren(...nodes){this.children=nodes;},
@@ -22,15 +26,50 @@ function loadApp(fetch,crypto,location,asset=read){
         this[name]=(...args)=>{previous?.(...args);return handler(...args);};
       }};
   }
-  for(const [,id] of html.matchAll(/\bid="([^"]+)"/g)){
-    assert.ok(!ui[id],'duplicate ID '+id);
-    ui[id]=control();
+  // Track the actual routes and their ancestors, without a browser dependency.
+  const stack=[];
+  for(const [token,end,tag,attrs] of html.matchAll(/<(\/?)([a-z0-9]+)\b([^>]*)>/gi)){
+    if(end){
+      assert.equal(stack.pop().tag,tag,'unbalanced '+token);
+      continue;
+    }
+    const node=control();
+    node.tag=tag;
+    node.parentElement=stack.at(-1);
+    node.id=attrs.match(/\bid="([^"]+)"/)?.[1];
+    node.classes=attrs.match(/class="([^"]+)"/)?.[1].split(' ')??[];
+    node.hidden=/(?:^|\s)hidden(?:\s|$)/.test(attrs);
+    node.disabled=/(?:^|\s)disabled(?:\s|$)/.test(attrs);
+    node.matches=selector=>selector.split(', ').some(part=>part.startsWith('.')
+      ?node.classes.includes(part.slice(1)):node.tag===part);
+    node.closest=selector=>{
+      if(selector==='.nav nav')return node.closest('nav')?.parentElement.matches('.nav');
+      return node.matches(selector)?node:node.parentElement?.closest(selector);
+    };
+    if(node.id){
+      assert.ok(!ui[node.id],'duplicate ID '+node.id);
+      ui[node.id]=node;
+    }
+    if(node.matches('.section'))views.push(node);
+    if(node.matches('.metric, .utility'))panels.push(node);
+    if(tag==='summary')node.parentElement.querySelector=()=>node;
+    if(tag==='a'&&attrs.includes('href="#')){
+      node.hash=attrs.match(/href="(#[^"]+)"/)[1];
+      links.push(node);
+    }
+    if(!/^(meta|link|input|br)$/.test(tag)&&!attrs.endsWith('/'))stack.push(node);
   }
+  assert.equal(stack.length,0);
+  const collections={'main > .section':views,'.auditgrid > section, .auditgrid > article':panels,'a[href^="#"]':links};
+  for(const link of links)assert.ok(ui[link.hash.slice(1)],'missing target '+link.hash);
   ui.replaySla.value='60';
   let blob,filename;
   const offlineRequests=[];
   const context=vm.createContext({
-    document:{getElementById:id=>ui[id],createElement(tag){
+    print(){prints++;},scrollTo(){},innerHeight:800,
+    addEventListener(name,fn){events[name]=fn;},
+    history:{pushState(state,title,hash){context.location.hash=hash;}},
+    document:{querySelectorAll:selector=>collections[selector],getElementById:id=>ui[id],createElement(tag){
       const node=control();
       if(tag==='a')node.click=()=>{filename=node.download;};
       return node;
@@ -44,7 +83,10 @@ function loadApp(fetch,crypto,location,asset=read){
     vm.runInContext(asset(src),context,{filename:src});
   }
   return {
-    ui,offlineRequests,
+    ui,offlineRequests,links,views,panels,
+    get focused(){return focused;},get prints(){return prints;},
+    navigate(hash){context.location.hash=hash;events.hashchange();},
+    follow(id){return links.find(a=>a.hash==='#'+id).click({preventDefault(){}});},
     download:()=>({blob,filename}),
     select(id,file){ui[id].files=[file];return ui[id].change();},
     edit(id,value){ui[id].value=value;ui[id].input();},
@@ -59,6 +101,10 @@ function loadApp(fetch,crypto,location,asset=read){
 
 test('sample, independent disclosure, validation, JSON and reset through index.html',async()=>{
   const {ui,edit,report}=loadApp();
+  const html=read('index.html');
+  assert.match(html,/Is saying no as easy as saying yes\?/);
+  assert.match(html,/Does withdrawal stop future access\?/);
+  assert.equal(html.match(/Try sample audit/g)?.length,1);
   assert.match(ui.summary.textContent,/0 of 4/);
   ui.sample.click();
   assert.match(ui.summary.textContent,/4 of 4/);
@@ -306,7 +352,7 @@ with TestClient(app) as c:
     ]))
 `],{cwd:__dirname,encoding:'utf8'}));
   const requests=[];
-  const {ui,report}=loadApp(async(url,options)=>{
+  const {ui,report,follow}=loadApp(async(url,options)=>{
     requests.push([url,JSON.parse(options.body),options.mode,options.credentials]);
     if(!responses.length)throw Error('offline');
     const data=responses.shift();
@@ -327,11 +373,24 @@ with TestClient(app) as c:
   assert.equal(appendix.case.id,'test-03');
   assert.equal(appendix.model.evaluation.normal,300);
   assert.equal(ui.reportCase.hidden,false);
+  follow('exportTools');
+  ui.print.click();
+  assert.match(ui.reportCase.children[0].textContent,/test-03/);
+  follow('replay');
+  ui.caseList.children[2].click();
+  ui.inspectReplay.click({preventDefault(){}});
+  assert.equal(ui.triage.hidden,false);
+  assert.equal(ui.reportCase.hidden,false);
   ui.riskList.children[2].click();
   assert.match(ui.scoreEvidence.textContent,/Unscored/);
   assert.equal(ui.reportCase.hidden,true);
+  assert.deepEqual(ui.reportCase.children,[]);
   assert.equal((await report()).syntheticTriage,undefined);
 
+  follow('replay');
+  ui.caseList.children[1].click();
+  ui.inspectReplay.click({preventDefault(){}});
+  assert.equal(ui.inspectTitle.textContent,'test-02');
   await ui.repair.click();
   await settle();
   assert.match(ui.fetchSource.textContent,/retest/);
@@ -413,6 +472,7 @@ with TestClient(app, base_url="https://demo.example") as c:
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(ui.modeBadge.textContent,'PUBLIC HTTPS');
   assert.equal(ui.hostedNotice.hidden,false);
+  assert.match(assets['index.html'],/<summary>Public HTTPS demo · Synthetic, non-sensitive data only<\/summary>/);
   assert.match(ui.verifyNote.textContent,/hosted backend/);
   assert.equal(ui.scenarioTarget.textContent,'the hosted backend');
   assert.equal(ui.caseList.children.length,5);
@@ -445,4 +505,65 @@ with TestClient(app, base_url="https://demo.example") as c:
       retries:2,grant_steps:null,withdrawal_steps:null,fetch_outcome:'allowed'}}]
   ]);
   for(const request of requests)assert.deepEqual(request.slice(2),['same-origin','omit','error']);
+});
+
+test('tabs, deep links and history keep one view active and retain edits without requests',()=>{
+  const {views,panels,ui,links,follow,navigate,edit,offlineRequests}=loadApp();
+  const active=(id,panel='revenue')=>{
+    assert.deepEqual(views.filter(v=>!v.hidden).map(v=>v.id),[id]);
+    assert.deepEqual(panels.filter(p=>!p.hidden).map(p=>p.id),[panel]);
+    assert.deepEqual(links.filter(a=>a['aria-current']==='page').map(a=>a.hash),['#'+id]);
+    assert.deepEqual(links.filter(a=>a['aria-current']==='location').map(a=>a.hash),
+      id==='audit'?['#'+panel]:[]);
+  };
+  active('audit');
+  ui.sample.click();
+  follow('effort');
+  active('audit','effort');
+  edit('withdraw','6');
+  for(const view of views){
+    follow(view.id);
+    active(view.id);
+  }
+  navigate('#effort');
+  active('audit','effort');
+  assert.equal(ui.withdraw.value,'6');
+  assert.equal(ui.effortBrief.textContent,'2×');
+  navigate('#scenario');
+  active('triage');
+  assert.equal(ui.scenario.open,true);
+  navigate('#missing');
+  active('audit');
+  assert.equal(offlineRequests.length,0);
+});
+
+test('audit tools focus the destination and avoid unnecessary scrolling or printing side effects',()=>{
+  const app=loadApp(undefined,undefined,{protocol:'file:',hash:'#revocation'});
+  const {ui,follow,links}=app;
+  assert.equal(app.focused,ui.revocation);
+  assert.equal(ui.revocation.scrolled,undefined);
+  ui.sample.click();
+  for(const id of ['context','receipt','import']){
+    follow(id);
+    assert.equal(app.focused,ui[id]);
+    assert.equal(ui[id].hidden,false);
+    assert.equal(ui[id].scrolled,undefined);
+  }
+  ui.sla.top=700;
+  follow('sla');
+  assert.equal(app.focused,ui.sla);
+  assert.equal(ui.sla.scrolled,true);
+  assert.equal(ui.speed.hidden,false);
+  links.find(a=>a.hash==='#effort').click({ctrlKey:true,preventDefault:assert.fail});
+  assert.equal(ui.speed.hidden,false);
+  follow('exportTools');
+  assert.equal(app.focused,ui.exportTools);
+  assert.equal(ui.reportCase.hidden,true);
+  ui.print.click();
+  assert.equal(app.prints,1);
+  assert.equal(ui.reportCase.hidden,true);
+  assert.equal(ui.revenue.hidden,false);
+  assert.equal(ui.effort.hidden,true);
+  follow('top');
+  assert.equal(app.focused,ui.top);
 });

@@ -7,7 +7,6 @@ const hostedApi=window.location?.protocol==='https:'&&!localApi;
 const apiEnabled=localApi||hostedApi;
 $('modeBadge').textContent=hostedApi?'PUBLIC HTTPS':localApi?'LOCAL ONLY':'BROWSER ONLY';
 $('hostedNotice').hidden=!hostedApi;
-if(!hostedApi)$('auditGuide').textContent='Use synthetic or anonymous counts for one entity and reporting period.';
 $('scenarioTarget').textContent=hostedApi?'the hosted backend':'local FastAPI';
 const labels={none:'Not assessed',pass:'Meets target',fail:'Misses target',error:'Check inputs'};
 const speedFields=['requests','ontime','acked','p50','p95'];
@@ -30,8 +29,9 @@ function show(prefix,r,unit,scale){
   $(prefix+'Val').textContent=value;
   $(prefix+'Note').textContent=r.note;
   const brief=$(prefix+'Brief');
-  brief.textContent=value+' · '+labels[r.state];
-  brief.className=r.state;
+  brief.textContent=value;
+  $(prefix+'State').textContent=labels[r.state];
+  $(prefix+'State').className='status '+r.state;
   const meter=$(prefix+'Meter');
   meter.style.width=r.value===null?'0%':Math.max(0,Math.min(100,r.value*scale))+'%';
   meter.style.background=prefix!=='access'&&r.state==='fail'?'var(--orange)':'var(--green)';
@@ -67,15 +67,19 @@ function updateAudit(){
   const metrics=Object.values(results);
   const count=state=>metrics.filter(x=>x.state===state).length;
   const pass=count('pass'),fail=count('fail'),err=count('error');
-  $('summary').textContent=(pass+fail)+' of '+metrics.length+' metrics assessed · '+pass+(pass===1?' meets':' meet')+' target · '+fail+(fail===1?' needs':' need')+' review';
-  $('summaryDetail').textContent=err?'Correct inconsistent inputs before exporting.':'Each check stands on its own. Missing evidence is not a pass.';
+  $('coverage').textContent=(pass+fail)+'/4';
+  $('coverage').parentElement.style.setProperty('--assessed',(pass+fail)*25+'%');
+  $('summary').textContent=(pass+fail)+' of '+metrics.length+' metrics assessed';
+  $('summaryDetail').textContent=err?'Correct inconsistent inputs before exporting.':pass+fail
+    ? pass+(pass===1?' meets':' meet')+' target · '+fail+(fail===1?' needs':' need')+' review'+(count('none')?' · '+count('none')+' unassessed':'')
+    : 'Select a check to edit its inputs.';
   $('export').disabled=$('print').disabled=pass+fail===0||err>0;
   $('verify').disabled=!apiEnabled||$('export').disabled;
   $('verifyNote').textContent=hostedApi
-    ? 'Sends synthetic aggregates, the blocker flag and retention choice to the hosted backend over HTTPS.'
+    ? 'Sends aggregates, blocker flag and retention choice to the hosted backend.'
     : localApi
-      ? 'Optional local check sends only aggregate inputs and the retention choice to Python.'
-      : 'Offline calculator · Python checks and replay require the local FastAPI server.';
+      ? 'Optional local check · sends aggregates, blocker flag and retention choice.'
+      : 'Start FastAPI for Python checks, replay and ML triage.';
   lastAudit={
     version:'1.1',entity:n('entity'),period:n('period'),evidenceReference:n('evidence'),
     proposedBenchmarks:{
@@ -116,7 +120,6 @@ function sample(){
   for(const[id,v]of Object.entries(data))$(id).value=v;
   $('blockers').checked=false;
   updateAudit();
-  $('audit').scrollIntoView({behavior:'smooth'});
 }
 
 function reset(){
@@ -199,3 +202,58 @@ $('baseline').addEventListener('click',()=>{
 $('csv').addEventListener('change',importCsv);
 updateAudit();
 updateSim();
+
+// Keep views mounted so changing routes never resets form values or starts a request.
+function setupNavigation(){
+  const views=document.querySelectorAll('main > .section');
+  const panels=document.querySelectorAll('.auditgrid > section, .auditgrid > article');
+  const links=document.querySelectorAll('a[href^="#"]');
+  const main=$('top');
+
+  if('scrollRestoration' in history)history.scrollRestoration='manual';
+
+  function route(hash,moveFocus){
+    const target=$(hash.slice(1));
+    const view=target?.closest('.section')??$('audit');
+    const editor=target?.closest('.metric, .utility');
+    const panel=editor??$('revenue');
+    const detail=target?.closest('details');
+    if(detail)detail.open=true;
+    for(const item of views)item.hidden=item!==view;
+    for(const item of panels)item.hidden=item!==panel;
+    for(const link of links){
+      const id=link.hash.slice(1);
+      if(link.closest('.nav nav')&&id===view.id)link.setAttribute('aria-current','page');
+      else if(view.id==='audit'&&id===panel.id)link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    }
+    const title=view.id==='audit'?'Audit':$(view.id+'Title').textContent;
+    document.title=title+' | No-Parity Audit Lab';
+    const focus=target?.matches('input, select, button, .report')?target:detail?.querySelector('summary')??editor??view;
+    if(moveFocus)focus.focus({preventScroll:true});
+    if(focus===view)window.scrollTo(0,0);
+    else {
+      // Leave the cards in place if the start of the editor is already visible.
+      const top=focus.getBoundingClientRect().top;
+      if(top<90||top>window.innerHeight-180)focus.scrollIntoView({block:'start'});
+    }
+  }
+
+  for(const link of links){
+    link.addEventListener('click',event=>{
+      if(event.defaultPrevented||event.button||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+      event.preventDefault();
+      if(link.hash==='#top'){
+        main.focus({preventScroll:true});
+        window.scrollTo(0,0);
+        return;
+      }
+      if(location.hash!==link.hash)history.pushState(null,'',link.hash);
+      route(link.hash,true);
+    });
+  }
+  window.addEventListener('hashchange',()=>route(location.hash,true));
+  route(location.hash||'',Boolean(location.hash));
+}
+
+setupNavigation();

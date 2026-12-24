@@ -6,7 +6,7 @@ const featureNames={
 };
 const scenarioFields=['ack_seconds','notification_seconds','retries','grant_steps','withdrawal_steps'];
 const priorityStyle={Investigate:'error',Review:'fail','Collect evidence':'none',Routine:'pass'};
-let triageRun=0, repaired=false, selectedEvidence=null, comparing=false;
+let triagePending=false, replaySelection=null, triageRun=0, repaired=false, selectedEvidence=null, comparing=false;
 
 function element(tag,text,style){
   const node=document.createElement(tag);
@@ -56,7 +56,10 @@ function attachEvidence(include){
   const appendix=$('reportCase');
   appendix.hidden=!active;
   triageAppendix=active?selectedEvidence:null;
-  if(!active)return;
+  if(!active){
+    appendix.replaceChildren();
+    return;
+  }
   const {model,provenance,limitations,repair,case:item}=selectedEvidence;
   const ev=model.evaluation;
   const table=element('table',undefined,'features');
@@ -129,20 +132,25 @@ function showTriage(data,focus){
   $('triageStatus').textContent=(repair?'Simulated repair':'Original replay')+' · '+cases.length+
     ' cases · '+cases.filter(c=>c.post_revocation_allowed).length+' allowed · '+
     alerts+' model alert'+(alerts===1?'':'s')+' · '+cases.filter(c=>c.score===null).length+' unscored';
+  $('triageResults').inert=false;
   $('triageResults').hidden=false;
 }
 
-function clearTriage(){
+function clearTriage(refreshing=false){
+  triagePending=false;
   triageRun++;
   selectedEvidence=null;
   attachEvidence(false);
   $('includeTriage').disabled=true;
   $('attachLabel').textContent='Optional synthetic appendix available after ML triage.';
-  $('triageResults').hidden=true;
+  // Keep the previous layout while the request runs, without leaving stale controls usable.
+  $('triageResults').inert=refreshing;
+  if(!refreshing)$('triageResults').hidden=true;
 }
 
 async function loadTriage(repair,scenario=null){
-  clearTriage();
+  clearTriage(true);
+  triagePending=true;
   const run=triageRun;
   repaired=repair;
   comparing=scenario!==null;
@@ -153,15 +161,32 @@ async function loadTriage(repair,scenario=null){
   try{
     const data=await postJson('/api/triage',{repair,scenario});
     if(run!==triageRun)return;
-    showTriage(data,scenario?'scenario':'test-03');
-    if(scenario)$('triage').scrollIntoView({behavior:'smooth'});
+    triagePending=false;
+    showTriage(data,replaySelection??(scenario?'scenario':'test-03'));
+    replaySelection=null;
+    if(scenario)$('scenarioNote').textContent='Scenario selected in the review queue below.';
   }catch{
     if(run!==triageRun)return;
     clearTriage();
+    replaySelection=null;
     $('triageStatus').textContent='Triage unavailable. The server may be busy. Retry shortly. Your browser scorecard is unchanged.';
     $('scenarioNote').textContent='No new model result. Check the server and inputs.';
   }
 }
+
+// The replay link follows the selected withdrawal even during a model refresh.
+$('inspectReplay').addEventListener('click',event=>{
+  if(event.button||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+  const selected=Array.from($('caseList').children).find(b=>b.getAttribute('aria-pressed')==='true');
+  if(!selected)return;
+  if(triagePending||$('triageResults').hidden){
+    replaySelection=selected.value;
+    if(!triagePending)loadTriage(repaired);
+  }else{
+    const target=Array.from($('riskList').children).find(b=>b.value===selected.value);
+    if(target?.getAttribute('aria-pressed')!=='true')target?.click();
+  }
+});
 
 $('includeTriage').addEventListener('change',()=>attachEvidence($('includeTriage').checked));
 $('attachCase').addEventListener('change',()=>attachEvidence($('attachCase').checked));

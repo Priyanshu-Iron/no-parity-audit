@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">No-Parity Audit Lab</title>
+  <desc id="desc">Synthetic test-03. A withdrawal acknowledged in 75 seconds still allowed a fetch at 120 seconds.</desc>
+  <defs>
+    <linearGradient id="base"><stop stop-color="#151732"/><stop offset="1" stop-color="#32296b"/></linearGradient>
+    <linearGradient id="wave"><stop stop-color="#8671ff" stop-opacity="0"/><stop offset=".55" stop-color="#a797ff"/><stop offset="1" stop-color="#53e6ee"/></linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="24" fill="url(#base)"/>
+  <g fill="none" stroke="url(#wave)" opacity=".56">
+    <path d="M400 260 C640 350 650 -65 915 86 S1150 215 1260 -40"/>
+    <path d="M400 257 C640 339 650 -53 915 92 S1150 207 1260 -33"/>
+    <path d="M400 254 C640 328 650 -41 915 98 S1150 199 1260 -26"/>
+    <path d="M400 251 C640 317 650 -29 915 104 S1150 191 1260 -19"/>
+    <path d="M400 248 C640 306 650 -17 915 110 S1150 183 1260 -12"/>
+    <path d="M400 245 C640 295 650 -5 915 116 S1150 175 1260 -5"/>
+    <path d="M400 242 C640 284 650 7 915 122 S1150 167 1260 2"/>
+    <path d="M400 239 C640 273 650 19 915 128 S1150 159 1260 9"/>
+    <path d="M400 236 C640 262 650 31 915 134 S1150 151 1260 16"/>
+    <path d="M400 233 C640 251 650 43 915 140 S1150 143 1260 23"/>
+    <path d="M400 230 C640 240 650 55 915 146 S1150 135 1260 30"/>
+    <path d="M400 227 C640 229 650 67 915 152 S1150 127 1260 37"/>
+    <path d="M400 224 C640 218 650 79 915 158 S1150 119 1260 44"/>
+    <path d="M400 221 C640 207 650 91 915 164 S1150 111 1260 51"/>
+    <path d="M400 218 C640 196 650 103 915 170 S1150 103 1260 58"/>
+    <path d="M400 215 C640 185 650 115 915 176 S1150 95 1260 65"/>
+    <path d="M400 212 C640 174 650 127 915 182 S1150 87 1260 72"/>
+    <path d="M400 209 C640 163 650 139 915 188 S1150 79 1260 79"/>
+    <path d="M400 206 C640 152 650 151 915 194 S1150 71 1260 86"/>
+    <path d="M400 203 C640 141 650 163 915 200 S1150 63 1260 93"/>
+    <path d="M400 200 C640 130 650 175 915 206 S1150 55 1260 100"/>
+    <path d="M400 197 C640 119 650 187 915 212 S1150 47 1260 107"/>
+    <path d="M400 194 C640 108 650 199 915 218 S1150 39 1260 114"/>
+    <path d="M400 191 C640 97 650 211 915 224 S1150 31 1260 121"/>
+    <path d="M400 188 C640 86 650 223 915 230 S1150 23 1260 128"/>
+    <path d="M400 185 C640 75 650 235 915 236 S1150 15 1260 135"/>
+    <path d="M400 182 C640 64 650 247 915 242 S1150 7 1260 142"/>
+    <path d="M400 179 C640 53 650 259 915 248 S1150 -1 1260 149"/>
+    <path d="M400 176 C640 42 650 271 915 254 S1150 -9 1260 156"/>
+    <path d="M400 173 C640 31 650 283 915 260 S1150 -17 1260 163"/>
+  </g>
+  <g font-family="Arial, sans-serif" fill="white">
+    <rect x="60" y="54" width="44" height="44" rx="12" fill="#7557ff"/>
+    <path d="M71 87V65h5l12 13V65h5v22h-5L76 74v13Z"/>
+    <text x="120" y="84" font-size="20" letter-spacing="3" font-weight="bold">NO-PARITY AUDIT LAB</text>
+    <g font-weight="bold" font-size="52" letter-spacing="-1.5">
+      <text x="58" y="173">What happens after</text>
+      <text x="58" y="233">someone says <tspan fill="#afa3ff">no?</tspan></text>
+    </g>
+    <text x="60" y="278" fill="#c4c5e4" font-size="19">Irys Challenge 02   /   The Unpaid No</text>
+    <rect x="706" y="40" width="430" height="240" fill="#161834" stroke="#6d66a1" rx="18"/>
+    <text x="740" y="84" fill="#c8c2ff" font-size="17" letter-spacing="2">TEST-03  /  SYNTHETIC REPLAY</text>
+    <path stroke="#625f93" stroke-width="2" d="M750 127v104"/>
+    <circle cx="750" cy="127" r="7" fill="#b39dff"/>
+    <circle cx="750" cy="179" r="7" fill="#64dfd5"/>
+    <circle cx="750" cy="231" r="7" fill="#ffad76"/>
+    <g font-size="21">
+      <text x="776" y="134">Withdrawal requested</text>
+      <text x="776" y="186">Acknowledged</text>
+      <text x="776" y="238" fill="#ffad76" font-weight="bold">Fetch allowed</text>
+      <g text-anchor="end" font-family="monospace" fill="#d9d6f7">
+        <text x="1102" y="134">0s</text><text x="1102" y="186">+75s</text><text x="1102" y="238">+120s</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,6 +1,7 @@
 """One synthetic journey per consent, including a single follow-up observation."""
 
 import csv
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -46,21 +47,25 @@ class Journey:
 
 
 def load_seed(path: Path) -> list[Journey]:
-    journeys = []
     with path.open(encoding="utf-8-sig", newline="") as source:
-        for row in csv.DictReader(source):
-            start = datetime.fromisoformat(row["withdrawn_at"])
-            ack = row["acknowledged_at"]
-            fetch = row["fetch_at"]
-            journeys.append(Journey(
-                request_id=row["request_id"],
-                requested_at=start,
-                revoked_at=start + timedelta(seconds=2),
-                notified_at=start + timedelta(seconds=3),
-                acknowledged_at=datetime.fromisoformat(ack) if ack else None,
-                fetch_at=datetime.fromisoformat(fetch) if fetch else None,
-                fetch_outcome=row["fetch_outcome"] or "unknown",
-            ))
+        return parse_seed(source)
+
+
+def parse_seed(source: Iterable[str]) -> list[Journey]:
+    journeys = []
+    for row in csv.DictReader(source):
+        start = datetime.fromisoformat(row["withdrawn_at"])
+        ack = row["acknowledged_at"]
+        fetch = row["fetch_at"]
+        journeys.append(Journey(
+            request_id=row["request_id"],
+            requested_at=start,
+            revoked_at=start + timedelta(seconds=2),
+            notified_at=start + timedelta(seconds=3),
+            acknowledged_at=datetime.fromisoformat(ack) if ack else None,
+            fetch_at=datetime.fromisoformat(fetch) if fetch else None,
+            fetch_outcome=row["fetch_outcome"] or "unknown",
+        ))
     if not journeys or len({j.request_id for j in journeys}) != len(journeys):
         raise ValueError("Expected a nonempty seed with unique request IDs")
     return journeys
